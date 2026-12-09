@@ -10,6 +10,7 @@ import base64
 import urllib.parse
 import socket
 import hashlib
+import hmac
 import secrets
 import struct
 import datetime
@@ -129,7 +130,9 @@ _migrate_old_data()
 def _load_config():
     """config.json > env var > CLI arg > otomatik port bulma"""
     cfg = {
-        'port': 8080, 'host': '0.0.0.0', 'auto_port': True,
+        # Varsayilan yalniz bu bilgisayar. Yerel agdaki terminallere acmak icin
+        # config.json'da "host": "0.0.0.0" yazilir.
+        'port': 8080, 'host': '127.0.0.1', 'auto_port': True,
         'mode': 'server',
         'server_ip': '127.0.0.1', 'server_port': 8080, 'server_ws_port': 8081
     }
@@ -250,6 +253,22 @@ def _sync_env_key_to_stores(window):
         pass
 
 
+_pending_update = {}
+_pending_update_lock = threading.Lock()
+
+
+def _set_pending_update(info):
+    with _pending_update_lock:
+        _pending_update.clear()
+        if info and info.get('available') and info.get('sha256'):
+            _pending_update.update(info)
+
+
+def _get_pending_update():
+    with _pending_update_lock:
+        return dict(_pending_update) if _pending_update else None
+
+
 class ApiKeyBridge:
     """pywebview JS-Python köprüsü: API anahtarlarını güvenli dosyada saklar."""
 
@@ -338,16 +357,24 @@ class ApiKeyBridge:
         """GitHub'dan güncelleme kontrolü"""
         if not updater:
             return {'available': False, 'error': 'Updater not available'}
-        return updater.check_for_update()
+        info = updater.check_for_update(RUN_MODE)
+        _set_pending_update(info)
+        return {k: v for k, v in info.items() if k != 'msi_url'}
 
-    def do_update(self, msi_url, msi_name):
-        """Yedek al → MSI indir → yükleyici başlat → uygulamayı kapat"""
+    def do_update(self, *_ignored):
+        """Yedek al → MSI indir → doğrula → yükleyici başlat → uygulamayı kapat.
+        Sayfadan adres alinmaz: yalniz Python tarafinin buldugu ve dogruladigi
+        guncelleme kurulur."""
         if not updater:
             return {'error': 'Updater not available'}
+        info = _get_pending_update()
+        if not info:
+            return {'error': 'Bekleyen güncelleme yok'}
         try:
-            updater.download_and_install(msi_url, msi_name)
+            updater.download_and_install(info)
             os._exit(0)
         except Exception as e:
+            log_system.error('Guncelleme basarisiz', error=str(e))
             return {'error': str(e)}
 
     def create_backup(self):
@@ -384,17 +411,57 @@ PROTECTED_LOCALES = set()
 MAX_HISTORY_ENTRIES = 50
 
 
+DEFAULT_ADMIN_PASSWORD = 'admin123'
+
+
+def _must_change_password(user):
+    """Kullanici ilk kurulumdaki varsayilan parolayi hala kullaniyor mu?"""
+    if user.get('must_change'):
+        return True
+    return _verify_pw(DEFAULT_ADMIN_PASSWORD, user)
+
+
+_SCRYPT_N, _SCRYPT_R, _SCRYPT_P = 2 ** 14, 8, 1
+
+
 def _hash_pw(pw, salt=None):
+    """Parolayi scrypt ile ozetler. (salt, 'scrypt$N$r$p$hex') dondurur."""
     if not salt:
         salt = secrets.token_hex(16)
-    return salt, hashlib.sha256((salt + pw).encode()).hexdigest()
+    dk = hashlib.scrypt(pw.encode('utf-8'), salt=salt.encode('utf-8'),
+                        n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P, dklen=32)
+    return salt, f'scrypt${_SCRYPT_N}${_SCRYPT_R}${_SCRYPT_P}${dk.hex()}'
+
+
+def _verify_pw(pw, user):
+    """Parolayi kayitli ozetle sabit surede karsilastirir.
+    Eski surumlerin tek tur SHA-256 ozetini de tanir."""
+    stored = user.get('password', '')
+    salt = user.get('salt', '')
+    if not stored or not salt:
+        return False
+    if stored.startswith('scrypt$'):
+        try:
+            _, n, r, p_, hexdk = stored.split('$')
+            dk = hashlib.scrypt(pw.encode('utf-8'), salt=salt.encode('utf-8'),
+                                n=int(n), r=int(r), p=int(p_), dklen=len(hexdk) // 2)
+        except (ValueError, MemoryError):
+            return False
+        return hmac.compare_digest(dk.hex(), hexdk)
+    legacy = hashlib.sha256((salt + pw).encode()).hexdigest()
+    return hmac.compare_digest(legacy, stored)
+
+
+def _is_legacy_hash(user):
+    return not user.get('password', '').startswith('scrypt$')
 
 
 def _load_users():
     _ensure_dir()
     if not os.path.exists(USERS_FILE):
-        s, h = _hash_pw('admin123')
-        users = [{'username': 'admin', 'password': h, 'salt': s, 'role': 'admin'}]
+        s, h = _hash_pw(DEFAULT_ADMIN_PASSWORD)
+        users = [{'username': 'admin', 'password': h, 'salt': s, 'role': 'admin',
+                  'must_change': True}]
         _save_users(users)
         return users
     try:
@@ -410,11 +477,84 @@ def _save_users(users):
         json.dump(users, f, ensure_ascii=False, indent=2)
 
 
+SESSION_TTL = 12 * 3600          # oturum, son kullanimdan 12 saat sonra duser
+_LOGIN_MAX_FAILS = 5
+_LOGIN_WINDOW = 15 * 60          # 15 dakikada 5 hatali deneme -> 15 dakika bekleme
+_login_fails = {}
+_auth_lock = threading.Lock()
+
+
+def _login_blocked(ip, username):
+    now = time.time()
+    with _auth_lock:
+        fails = [t for t in _login_fails.get((ip, username), []) if now - t < _LOGIN_WINDOW]
+        _login_fails[(ip, username)] = fails
+        return len(fails) >= _LOGIN_MAX_FAILS
+
+
+def _login_failed(ip, username):
+    with _auth_lock:
+        _login_fails.setdefault((ip, username), []).append(time.time())
+
+
+def _login_succeeded(ip, username):
+    with _auth_lock:
+        _login_fails.pop((ip, username), None)
+
+
+def _lookup_session(token):
+    """Belirtecin oturumunu dondurur; suresi dolmussa siler."""
+    if not token:
+        return None
+    session = _sessions.get(token)
+    if not session:
+        return None
+    now = time.time()
+    if now - session.get('last_seen', now) > SESSION_TTL:
+        _sessions.pop(token, None)
+        return None
+    session['last_seen'] = now
+    return session
+
+
 def _get_session(headers):
     auth = headers.get('Authorization', '')
     if not auth.startswith('Bearer '):
         return None
-    return _sessions.get(auth[7:])
+    return _lookup_session(auth[7:])
+
+
+_SAFE_NAME_CHARS = set('-_. ()')
+
+
+def _safe_name(name, ext='.json'):
+    """Istemciden gelen dosya adini dogrular: yalnizca duz dosya adi, klasor yok.
+    Gecerliyse adi, degilse None dondurur."""
+    if not isinstance(name, str):
+        return None
+    name = name.strip()
+    if not name or len(name) > 200 or name.startswith('.'):
+        return None
+    if '/' in name or '\\' in name or '\x00' in name or '..' in name:
+        return None
+    if ext and not name.lower().endswith(ext):
+        return None
+    if not all(ch.isalnum() or ch in _SAFE_NAME_CHARS for ch in name):
+        return None
+    return name
+
+
+def _safe_join(base_dir, name, ext='.json'):
+    """base_dir icindeki dosyanin yolunu dondurur; ad gecersizse ya da
+    sonuc klasorun disina cikiyorsa None dondurur."""
+    name = _safe_name(name, ext)
+    if not name:
+        return None
+    base_real = os.path.realpath(base_dir)
+    path = os.path.realpath(os.path.join(base_real, name))
+    if os.path.dirname(path) != base_real:
+        return None
+    return path
 
 
 # --- WebSocket Sunucusu (raw implementation) ---
@@ -462,7 +602,7 @@ class WebSocketServer:
             parsed = urllib.parse.urlparse(path)
             params = urllib.parse.parse_qs(parsed.query)
             token = params.get('token', [None])[0]
-            session = _sessions.get(token) if token else None
+            session = _lookup_session(token) if token else None
             if not session:
                 conn.send(b'HTTP/1.1 401 Unauthorized\r\n\r\n')
                 conn.close()
@@ -614,9 +754,9 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store, must-revalidate')
         self.send_header('Expires', '0')
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+        # CORS basligi yok: arayuz ayni kaynaktan sunuluyor, baska sitelerin
+        # API'yi tarayicidan cagirmasina izin verilmez.
+        self.send_header('X-Content-Type-Options', 'nosniff')
         super().end_headers()
 
     def do_OPTIONS(self):
@@ -772,20 +912,38 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
         username = body.get('username', '').strip()
         password = body.get('password', '')
         users = _load_users()
+        ip = self.client_address[0]
+        if _login_blocked(ip, username):
+            log_auth.warning('Giris gecici olarak engellendi', user=username, ip=ip)
+            self._json_response({'error': 'Çok fazla hatalı deneme. Biraz sonra tekrar deneyin.'}, 429)
+            return
         user = next((u for u in users if u['username'] == username), None)
-        if not user:
-            log_auth.warning('Basarisiz giris - kullanici bulunamadi', user=username, ip=self.client_address[0])
-            self._json_response({'error': 'Kullanıcı bulunamadı'}, 401)
+        if not user or not _verify_pw(password, user):
+            _login_failed(ip, username)
+            log_auth.warning('Basarisiz giris', user=username, ip=ip,
+                             reason='kullanici yok' if not user else 'hatali sifre')
+            # Kullanici var mi yok mu disari sizdirilmaz.
+            self._json_response({'error': 'Kullanıcı adı ya da şifre hatalı'}, 401)
             return
-        _, hashed = _hash_pw(password, user['salt'])
-        if hashed != user['password']:
-            log_auth.warning('Basarisiz giris - hatali sifre', user=username, ip=self.client_address[0])
-            self._json_response({'error': 'Hatalı şifre'}, 401)
-            return
+        _login_succeeded(ip, username)
+        if _is_legacy_hash(user):
+            user['salt'], user['password'] = _hash_pw(password)
+            _save_users(users)
         token = secrets.token_hex(32)
-        _sessions[token] = {'username': username, 'role': user['role']}
-        log_auth.info('Giris basarili', user=username, role=user['role'], ip=self.client_address[0])
-        self._json_response({'token': token, 'username': username, 'role': user['role']})
+        must_change = _must_change_password(user)
+        _sessions[token] = {
+            'username': username,
+            # Varsayilan parola degismeden yalniz okuma yetkisi verilir.
+            'role': 'viewer' if must_change else user['role'],
+            'real_role': user['role'],
+            'must_change': must_change,
+            'last_seen': time.time(),
+        }
+        log_auth.info('Giris basarili', user=username, role=user['role'], ip=self.client_address[0],
+                      must_change=must_change)
+        self._json_response({'token': token, 'username': username,
+                             'role': _sessions[token]['role'],
+                             'mustChangePassword': must_change})
 
     def _logout(self):
         auth = self.headers.get('Authorization', '')
@@ -800,7 +958,8 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
         if not session:
             self._json_response({'error': 'Yetkisiz'}, 401)
             return
-        self._json_response({'username': session['username'], 'role': session['role']})
+        self._json_response({'username': session['username'], 'role': session['role'],
+                             'mustChangePassword': bool(session.get('must_change'))})
 
     def _list_users(self):
         session = _get_session(self.headers)
@@ -826,6 +985,9 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             return
         if role not in ('admin', 'editor', 'viewer'):
             role = 'viewer'
+        if not _safe_name(username, ext=None) or len(username) > 40:
+            self._json_response({'error': 'Kullanıcı adı yalnız harf, rakam, - _ . içerebilir'}, 400)
+            return
         users = _load_users()
         if any(u['username'] == username for u in users):
             self._json_response({'error': 'Bu kullanıcı zaten var'}, 409)
@@ -892,14 +1054,21 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
         if not user:
             self._json_response({'error': 'Kullanıcı bulunamadı'}, 404)
             return
-        _, hashed = _hash_pw(old_pw, user['salt'])
-        if hashed != user['password']:
+        if not _verify_pw(old_pw, user):
             self._json_response({'error': 'Mevcut şifre hatalı'}, 401)
+            return
+        if len(new_pw) < 8 or new_pw == DEFAULT_ADMIN_PASSWORD:
+            self._json_response({'error': 'Yeni şifre en az 8 karakter olmalı ve varsayılan şifre olamaz'}, 400)
             return
         s, h = _hash_pw(new_pw)
         user['salt'] = s
         user['password'] = h
+        user.pop('must_change', None)
         _save_users(users)
+        for sess in _sessions.values():
+            if sess['username'] == user['username'] and sess.get('must_change'):
+                sess['must_change'] = False
+                sess['role'] = sess.get('real_role', user['role'])
         log_auth.info('Sifre degistirildi', user=session['username'])
         self._json_response({'ok': True})
 
@@ -911,7 +1080,10 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             return
         username = session['username']
         os.makedirs(NOTES_DIR, exist_ok=True)
-        notes_file = os.path.join(NOTES_DIR, f'{username}.json')
+        notes_file = _safe_join(NOTES_DIR, f'{username}.json')
+        if not notes_file:
+            self._json_response({'error': 'Gecersiz kullanici'}, 400)
+            return
         if not os.path.exists(notes_file):
             self._json_response([])
             return
@@ -933,7 +1105,10 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             return
         username = session['username']
         os.makedirs(NOTES_DIR, exist_ok=True)
-        notes_file = os.path.join(NOTES_DIR, f'{username}.json')
+        notes_file = _safe_join(NOTES_DIR, f'{username}.json')
+        if not notes_file:
+            self._json_response({'error': 'Gecersiz kullanici'}, 400)
+            return
         try:
             with open(notes_file, 'w', encoding='utf-8') as f:
                 json.dump(body, f, ensure_ascii=False, indent=2)
@@ -949,7 +1124,10 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             return
         note_id = urllib.parse.unquote(self.path[len('/api/note/'):])
         username = session['username']
-        notes_file = os.path.join(NOTES_DIR, f'{username}.json')
+        notes_file = _safe_join(NOTES_DIR, f'{username}.json')
+        if not notes_file:
+            self._json_response({'error': 'Gecersiz kullanici'}, 400)
+            return
         if not os.path.exists(notes_file):
             self._json_response({'ok': True})
             return
@@ -1018,7 +1196,10 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             self._json_response({'error': 'Yetkisiz'}, 401)
             return
         name = urllib.parse.unquote(self.path[len('/api/locale/'):])
-        path = os.path.join(ROOT_DIR, 'locales', name)
+        path = _safe_join(os.path.join(ROOT_DIR, 'locales'), name)
+        if not path:
+            self._json_response({'error': 'Gecersiz dosya adi'}, 400)
+            return
         if not os.path.exists(path):
             self._json_response({'error': 'Bulunamadi'}, 404)
             return
@@ -1034,6 +1215,9 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             self._json_response({'error': 'Duzenleme yetkiniz yok'}, 403)
             return
         name = urllib.parse.unquote(self.path[len('/api/locale/'):])
+        if not _safe_name(name):
+            self._json_response({'error': 'Gecersiz dosya adi'}, 400)
+            return
         if name in PROTECTED_LOCALES and session['role'] != 'admin':
             self._json_response({'error': 'Bu locale dosyasi korumali'}, 403)
             return
@@ -1057,7 +1241,10 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
         # Normal locale dosyasi (TR-tr.json, EN-en.json vb.)
         locales_dir = os.path.join(ROOT_DIR, 'locales')
         os.makedirs(locales_dir, exist_ok=True)
-        path = os.path.join(locales_dir, name)
+        path = _safe_join(locales_dir, name)
+        if not path:
+            self._json_response({'error': 'Gecersiz dosya adi'}, 400)
+            return
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         log_crud.info('Locale kaydedildi', user=username, target=name)
@@ -1099,10 +1286,10 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             return
         name = urllib.parse.unquote(self.path[len('/api/dataset/'):])
         # Korumali dosyalar ROOT_DIR'de, diger datasetler DATASETS_DIR'de
-        if name in PROTECTED_DATASETS:
-            path = os.path.join(ROOT_DIR, name)
-        else:
-            path = os.path.join(DATASETS_DIR, name)
+        path = _safe_join(ROOT_DIR if name in PROTECTED_DATASETS else DATASETS_DIR, name)
+        if not path:
+            self._json_response({'error': 'Gecersiz dosya adi'}, 400)
+            return
         if not os.path.exists(path):
             self._json_response({'error': 'Bulunamadi'}, 404)
             return
@@ -1129,10 +1316,13 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             data['_meta'] = {}
         # --- Degisiklik gecmisi ---
         if name in PROTECTED_DATASETS:
-            path = os.path.join(ROOT_DIR, name)
+            path = _safe_join(ROOT_DIR, name)
         else:
             os.makedirs(DATASETS_DIR, exist_ok=True)
-            path = os.path.join(DATASETS_DIR, name)
+            path = _safe_join(DATASETS_DIR, name)
+        if not path:
+            self._json_response({'error': 'Gecersiz dosya adi'}, 400)
+            return
         old_summary = None
         if os.path.exists(path):
             try:
@@ -1188,7 +1378,10 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
         if name in PROTECTED_DATASETS:
             self._json_response({'error': 'Bu dosya korumali, silinemez'}, 403)
             return
-        path = os.path.join(DATASETS_DIR, name)
+        path = _safe_join(DATASETS_DIR, name)
+        if not path:
+            self._json_response({'error': 'Gecersiz dosya adi'}, 400)
+            return
         if os.path.exists(path):
             os.remove(path)
         log_crud.info('Dataset silindi', user=session['username'], target=name)
@@ -1203,12 +1396,15 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         params = urllib.parse.parse_qs(parsed.query)
         token = params.get('token', [None])[0]
-        session = _sessions.get(token) if token else _get_session(self.headers)
+        session = _lookup_session(token) if token else _get_session(self.headers)
         if not session:
             self._json_response({'error': 'Yetkisiz'}, 401)
             return
         name = urllib.parse.unquote(parsed.path[len('/api/download/'):])
-        filepath = os.path.join(DATASETS_DIR, name)
+        filepath = _safe_join(DATASETS_DIR, name)
+        if not filepath:
+            self._json_response({'error': 'Gecersiz dosya adi'}, 400)
+            return
         if not os.path.exists(filepath):
             self._json_response({'error': 'Bulunamadı'}, 404)
             return
@@ -1241,8 +1437,11 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             return
         if not new_name.endswith('.json'):
             new_name += '.json'
-        old_path = os.path.join(DATASETS_DIR, old_name)
-        new_path = os.path.join(DATASETS_DIR, new_name)
+        old_path = _safe_join(DATASETS_DIR, old_name)
+        new_path = _safe_join(DATASETS_DIR, new_name)
+        if not old_path or not new_path:
+            self._json_response({'error': 'Gecersiz dosya adi'}, 400)
+            return
         if not os.path.exists(old_path):
             self._json_response({'error': 'Kaynak bulunamadı'}, 404)
             return
@@ -1268,7 +1467,7 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             return
         source = body.get('sourceName', '')
         new_name = body.get('newName', '')
-        if new_name and new_name.rstrip('.json') + '.json' in PROTECTED_DATASETS:
+        if new_name and (new_name if new_name.endswith('.json') else new_name + '.json') in PROTECTED_DATASETS:
             self._json_response({'error': 'Korumali dosya adi kullanilamaz'}, 403)
             return
         if not source or not new_name:
@@ -1276,8 +1475,11 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             return
         if not new_name.endswith('.json'):
             new_name += '.json'
-        src_path = os.path.join(DATASETS_DIR, source)
-        dst_path = os.path.join(DATASETS_DIR, new_name)
+        src_path = _safe_join(DATASETS_DIR, source)
+        dst_path = _safe_join(DATASETS_DIR, new_name)
+        if not src_path or not dst_path:
+            self._json_response({'error': 'Gecersiz dosya adi'}, 400)
+            return
         if not os.path.exists(src_path):
             self._json_response({'error': 'Kaynak bulunamadı'}, 404)
             return
@@ -2097,7 +2299,6 @@ class _ThreadingServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
 def _build_update_toast_js(info):
     """Güncelleme bildirimi için JS kodu oluştur"""
     data = json.dumps({
-        'url': info['msi_url'],
         'name': info.get('msi_name', 'update.msi'),
         'current': info['current'],
         'latest': info['latest'],
@@ -2121,7 +2322,7 @@ def _build_update_toast_js(info):
     var ubtn = document.createElement('button');
     ubtn.textContent = 'G\u00fcncelle';
     ubtn.style.cssText = 'flex:1;padding:8px 12px;border-radius:10px;border:1px solid #22c55e;background:rgba(34,197,94,0.15);color:#22c55e;font-size:11px;font-weight:700;cursor:pointer;';
-    ubtn.onclick = function() { ubtn.textContent = '\u23f3 \u0130ndiriliyor...'; ubtn.disabled = true; window.pywebview.api.do_update(d.url, d.name); };
+    ubtn.onclick = function() { ubtn.textContent = '\u23f3 \u0130ndiriliyor...'; ubtn.disabled = true; window.pywebview.api.do_update().then(function(r) { if (r && r.error) { ubtn.textContent = 'Hata: ' + r.error; } }); };
     btns.appendChild(ubtn);
     var dbtn = document.createElement('button');
     dbtn.textContent = 'Sonra';
@@ -2141,8 +2342,9 @@ def _start_update_check(win):
     def _check():
         time.sleep(5)
         try:
-            info = updater.check_for_update()
-            if info.get('available') and info.get('msi_url'):
+            info = updater.check_for_update(RUN_MODE)
+            _set_pending_update(info)
+            if info.get('available') and info.get('sha256'):
                 win.evaluate_js(_build_update_toast_js(info))
         except Exception:
             pass

@@ -1,0 +1,105 @@
+import hashlib
+
+from conftest import call, login
+
+
+# --- dosya adi denetimi -------------------------------------------------------
+
+def test_safe_name_rejects_paths(app):
+    for bad in ['../x.json', '..\\x.json', 'a/b.json', '/etc/passwd', '.hidden.json',
+                'x.txt', '', 'a\x00.json', 'webview_data/users.json']:
+        assert app._safe_name(bad) is None, bad
+    assert app._safe_name('quran_data_düzenlenmiş.json') == 'quran_data_düzenlenmiş.json'
+
+
+def test_safe_join_stays_inside(app, tmp_path):
+    base = tmp_path / 'datasets'
+    assert app._safe_join(str(base), 'ok.json') == str((base / 'ok.json').resolve())
+    assert app._safe_join(str(base), '../users.json') is None
+
+
+def test_download_traversal_blocked(server, app, tmp_path):
+    (tmp_path / 'webview_data' / 'secret.json').write_text('{"s":1}')
+    tok = login(server)['token']
+    for path in ['/api/download/..%2Fwebview_data%2Fsecret.json',
+                 '/api/download/%2E%2E%2Fwebview_data%2Fsecret.json',
+                 '/api/dataset/..%2Fwebview_data%2Fsecret.json',
+                 '/api/locale/..%2F..%2Fwebview_data%2Fsecret.json']:
+        code, _ = call(server, 'GET', path, token=tok)
+        assert code in (400, 404), path
+
+
+def test_save_dataset_cannot_escape(server, app, tmp_path):
+    # varsayilan parola degismeden admin yalniz okuyabilir
+    first = login(server)
+    assert first['mustChangePassword'] is True and first['role'] == 'viewer'
+    code, _ = call(server, 'POST', '/api/auth/change-password',
+                   {'oldPassword': 'admin123', 'newPassword': 'yeni-parola-123'}, token=first['token'])
+    assert code == 200
+    tok = first['token']
+    code, _ = call(server, 'POST', '/api/dataset/..%2Fwebview_data%2Fusers.json', {'x': 1}, token=tok)
+    assert code == 400
+    code, _ = call(server, 'POST', '/api/dataset/ok.json', {'nodes': []}, token=tok)
+    assert code == 200
+    assert (tmp_path / 'datasets' / 'ok.json').exists()
+    code, _ = call(server, 'POST', '/api/dataset-rename',
+                   {'oldName': 'ok.json', 'newName': '../moved.json'}, token=tok)
+    assert code == 400
+
+
+# --- kimlik dogrulama --------------------------------------------------------
+
+def test_login_error_does_not_leak_user_existence(server):
+    login(server)  # varsayilan admin olussun
+    c1, b1 = call(server, 'POST', '/api/auth/login', {'username': 'yok', 'password': 'x'})
+    c2, b2 = call(server, 'POST', '/api/auth/login', {'username': 'admin', 'password': 'yanlis'})
+    assert c1 == c2 == 401 and b1 == b2
+
+
+def test_login_rate_limited(server):
+    login(server)
+    codes = [call(server, 'POST', '/api/auth/login', {'username': 'admin', 'password': 'x'})[0]
+             for _ in range(6)]
+    assert codes[:5] == [401] * 5 and codes[5] == 429
+
+
+def test_legacy_sha256_hash_upgraded(app, server):
+    salt = 'abc'
+    legacy = hashlib.sha256((salt + 'eski-parola-1').encode()).hexdigest()
+    app._save_users([{'username': 'eski', 'password': legacy, 'salt': salt, 'role': 'editor'}])
+    body = login(server, 'eski', 'eski-parola-1')
+    assert body['role'] == 'editor' and body['mustChangePassword'] is False
+    stored = app._load_users()[0]['password']
+    assert stored.startswith('scrypt$')
+    login(server, 'eski', 'eski-parola-1')
+
+
+def test_weak_new_password_rejected(server):
+    tok = login(server)['token']
+    code, _ = call(server, 'POST', '/api/auth/change-password',
+                   {'oldPassword': 'admin123', 'newPassword': 'kisa'}, token=tok)
+    assert code == 400
+
+
+def test_session_expires(app, server):
+    tok = login(server)['token']
+    app._sessions[tok]['last_seen'] -= app.SESSION_TTL + 1
+    code, _ = call(server, 'GET', '/api/auth/me', token=tok)
+    assert code == 401
+
+
+def test_no_wildcard_cors(server):
+    import urllib.error
+    import urllib.request
+    try:
+        urllib.request.urlopen(server + '/api/auth/me')
+    except urllib.error.HTTPError as e:
+        assert e.code == 401
+        assert 'Access-Control-Allow-Origin' not in e.headers
+
+
+def test_default_host_is_loopback(app, monkeypatch, tmp_path):
+    monkeypatch.setattr(app, 'CONFIG_FILE', str(tmp_path / 'yok.json'))
+    monkeypatch.delenv('SGX_HOST', raising=False)
+    monkeypatch.setattr('sys.argv', ['x'])
+    assert app._load_config()['host'] == '127.0.0.1'

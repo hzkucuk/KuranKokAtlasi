@@ -15,8 +15,10 @@ Akış:
 """
 
 import os
+import re
 import sys
 import json
+import hashlib
 import zipfile
 import datetime
 import subprocess
@@ -25,6 +27,11 @@ import urllib.request
 
 GITHUB_REPO = "hzkucuk/SemantikGalaksi"
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+# Indirme yalniz bu depodaki surum eklerinden yapilir.
+_DOWNLOAD_PREFIX = f"https://github.com/{GITHUB_REPO}/releases/download/"
+_MSI_NAME_RE = re.compile(r'^SemantikGalaksi-\d+\.\d+\.\d+-(server|client)-win64\.msi$')
+CHECKSUMS_ASSET = 'SHA256SUMS.txt'
+_MAX_MSI_BYTES = 500 * 1024 * 1024
 
 
 def _get_app_dir():
@@ -70,12 +77,31 @@ def _parse_version(v):
         return (0, 0, 0)
 
 
-def check_for_update():
+def _fetch(url, timeout=30):
+    req = urllib.request.Request(url, headers={'User-Agent': 'SemantikGalaksi-Updater'})
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def _parse_checksums(text):
+    """'<sha256>  <dosya adi>' satirlarini sozluge cevirir."""
+    sums = {}
+    for line in text.splitlines():
+        parts = line.strip().split()
+        if len(parts) == 2 and re.fullmatch(r'[0-9a-fA-F]{64}', parts[0]):
+            sums[parts[1].lstrip('*')] = parts[0].lower()
+    return sums
+
+
+def check_for_update(mode='server'):
     """GitHub'dan en son release'i kontrol et.
 
+    mode: 'server' ya da 'client' — kurulu paketle ayni turdeki MSI secilir.
+
     Returns:
-        dict: 'available' True/False, sürüm bilgileri ve MSI URL'si
+        dict: 'available' True/False, surum bilgileri, MSI adresi ve SHA-256 ozeti.
+        Ozet dosyasi (SHA256SUMS.txt) yoksa guncelleme sunulmaz.
     """
+    mode = 'client' if mode == 'client' else 'server'
     try:
         req = urllib.request.Request(GITHUB_API_URL, headers={
             'User-Agent': 'SemantikGalaksi-Updater',
@@ -86,36 +112,36 @@ def check_for_update():
 
         latest = release.get('tag_name', '').lstrip('v')
         current = get_current_version()
+        if _parse_version(latest) <= _parse_version(current):
+            return {'available': False, 'current': current, 'latest': latest}
 
-        if _parse_version(latest) > _parse_version(current):
-            # Release asset'lerinden Server MSI'yi tercih et
-            assets = release.get('assets', [])
-            msi_url = msi_name = msi_size = None
-            for a in assets:
-                n = a.get('name', '')
-                if n.endswith('.msi') and 'Server' in n:
-                    msi_url = a['browser_download_url']
-                    msi_name = n
-                    msi_size = a.get('size', 0)
-                    break
-            # Fallback: herhangi bir MSI
-            if not msi_url:
-                for a in assets:
-                    if a.get('name', '').endswith('.msi'):
-                        msi_url = a['browser_download_url']
-                        msi_name = a['name']
-                        msi_size = a.get('size', 0)
-                        break
-
-            return {
-                'available': True,
-                'current': current,
-                'latest': latest,
-                'msi_url': msi_url,
-                'msi_name': msi_name,
-                'msi_size': msi_size,
-            }
-        return {'available': False, 'current': current, 'latest': latest}
+        assets = release.get('assets', [])
+        msi = next((a for a in assets
+                    if _MSI_NAME_RE.match(a.get('name', ''))
+                    and f'-{mode}-' in a.get('name', '').lower()), None)
+        sums_asset = next((a for a in assets if a.get('name') == CHECKSUMS_ASSET), None)
+        if not msi or not sums_asset:
+            return {'available': False, 'current': current, 'latest': latest,
+                    'error': 'Surumde uygun MSI ya da SHA256SUMS.txt yok'}
+        for a in (msi, sums_asset):
+            if not a.get('browser_download_url', '').startswith(_DOWNLOAD_PREFIX):
+                return {'available': False, 'current': current, 'latest': latest,
+                        'error': 'Beklenmeyen indirme adresi'}
+        with _fetch(sums_asset['browser_download_url']) as resp:
+            sums = _parse_checksums(resp.read(64 * 1024).decode('utf-8', 'replace'))
+        sha256 = sums.get(msi['name'])
+        if not sha256:
+            return {'available': False, 'current': current, 'latest': latest,
+                    'error': 'MSI icin SHA-256 ozeti bulunamadi'}
+        return {
+            'available': True,
+            'current': current,
+            'latest': latest,
+            'msi_url': msi['browser_download_url'],
+            'msi_name': msi['name'],
+            'msi_size': msi.get('size', 0),
+            'sha256': sha256,
+        }
     except Exception as e:
         return {'available': False, 'error': str(e)}
 
@@ -175,26 +201,54 @@ def create_backup():
     return zip_path
 
 
-def download_and_install(msi_url, msi_name=None):
-    """MSI indir, yedek al, yükleyiciyi başlat.
+def download_and_install(info):
+    """check_for_update() sonucundaki MSI'i indirir, dogrular ve kurar.
 
-    1. Kullanıcı verisi ZIP yedeklenir (uygulama klasörü/backups/)
-    2. MSI temp klasörüne indirilir
-    3. Batch script oluşturulur (3s bekle → MSI /passive kur)
-    4. Batch script yeni process olarak başlatılır
+    1. Kullanici verisi ZIP olarak yedeklenir
+    2. MSI gecici klasore indirilir
+    3. SHA-256 ozeti surumdeki SHA256SUMS.txt ile karsilastirilir; uymazsa silinir
+    4. Batch script ile yukleyici baslatilir
 
+    Yalniz bu modulun kendi urettigi bilgiyle cagrilir; adres ve ad yeniden denetlenir.
     Returns: dict (backup yolu, msi yolu)
-    Raises: Exception indirme veya yedekleme hatalarında
+    Raises: Exception indirme, dogrulama veya yedekleme hatalarinda
     """
+    msi_url = info.get('msi_url', '')
+    msi_name = info.get('msi_name', '')
+    expected = (info.get('sha256') or '').lower()
+    if not msi_url.startswith(_DOWNLOAD_PREFIX) or not _MSI_NAME_RE.match(msi_name):
+        raise ValueError('Gecersiz guncelleme kaynagi')
+    if not re.fullmatch(r'[0-9a-f]{64}', expected):
+        raise ValueError('Gecersiz SHA-256 ozeti')
+
     # 1. Yedek al
     backup_path = create_backup()
 
-    # 2. MSI indir
-    tmp = tempfile.gettempdir()
-    msi_path = os.path.join(tmp, msi_name or 'SemantikGalaksi_Update.msi')
-    urllib.request.urlretrieve(msi_url, msi_path)
+    # 2. MSI indir (ayri bir gecici klasore)
+    tmp = tempfile.mkdtemp(prefix='sgx_update_')
+    msi_path = os.path.join(tmp, msi_name)
+    digest = hashlib.sha256()
+    total = 0
+    with _fetch(msi_url, timeout=120) as resp, open(msi_path, 'wb') as out:
+        while True:
+            chunk = resp.read(1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > _MAX_MSI_BYTES:
+                raise ValueError('MSI beklenenden buyuk')
+            digest.update(chunk)
+            out.write(chunk)
 
-    # 3. Batch script oluştur: bekle → kur → temizle
+    # 3. Dogrula
+    if digest.hexdigest() != expected:
+        try:
+            os.remove(msi_path)
+        except OSError:
+            pass
+        raise ValueError('MSI SHA-256 ozeti uyusmuyor, kurulum iptal edildi')
+
+    # 4. Batch script olustur: bekle -> kur -> temizle
     bat_path = os.path.join(tmp, 'sgx_update.bat')
     with open(bat_path, 'w', encoding='utf-8') as f:
         f.write('@echo off\n')

@@ -43,12 +43,14 @@ jobs:
         shell: bash
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
-      - name: Update setup.py version
-        shell: pwsh
+      - name: Check tag matches VERSION
+        shell: bash
         run: |
-          $content = Get-Content setup.py -Raw -Encoding UTF8
-          $content = $content -replace 'version="[^"]*"', "version=`"${{ steps.version.outputs.VERSION }}`""
-          Set-Content setup.py -Value $content -Encoding UTF8
+          FILE_VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [ "$FILE_VERSION" != "${{ steps.version.outputs.VERSION }}" ]; then
+            echo "::error::Etiket (${{ steps.version.outputs.VERSION }}) ile VERSION dosyasi ($FILE_VERSION) farkli"
+            exit 1
+          fi
 
       - name: Build Server MSI
         shell: cmd
@@ -83,6 +85,15 @@ jobs:
           $newName = "SemantikGalaksi-${{ steps.version.outputs.VERSION }}-client-win64.msi"
           Move-Item $msi.FullName "dist\$newName" -Force
           Write-Host "Client MSI: $newName"
+
+      - name: Write SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $lines = Get-ChildItem -Path dist -Filter "*.msi" | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          }
+          [System.IO.File]::WriteAllText("$PWD\dist\SHA256SUMS.txt", ($lines -join "`n") + "`n")
+          Get-Content dist\SHA256SUMS.txt
 
       - name: Collect MSI info
         id: msi
@@ -128,6 +139,7 @@ jobs:
           files: |
             ${{ steps.msi.outputs.SERVER_PATH }}
             ${{ steps.msi.outputs.CLIENT_PATH }}
+            dist/SHA256SUMS.txt
           draft: false
           prerelease: false
           generate_release_notes: false
