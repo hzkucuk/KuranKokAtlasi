@@ -162,3 +162,22 @@ def test_large_json_is_gzipped(app, server, monkeypatch, tmp_path):
         assert r.headers.get('Content-Encoding') == 'gzip'
         data = _json.loads(_gz.decompress(r.read()))
     assert len(data['nodes']) == 6236
+
+
+def test_unknown_routes_answer_404(server):
+    tok = login(server)['token']
+    for method in ('POST', 'PUT', 'DELETE'):
+        code, _ = call(server, method, '/api/yok-boyle-bir-yol', {'a': 1}, token=tok)
+        assert code == 404, method
+
+
+def test_oversized_body_rejected(server):
+    import http.client
+    host, port = server.replace('http://', '').split(':')
+    c = http.client.HTTPConnection(host, int(port), timeout=5)
+    c.putrequest('POST', '/api/auth/login')
+    c.putheader('Host', f'{host}:{port}')
+    c.putheader('Content-Type', 'application/json')
+    c.putheader('Content-Length', str(10 ** 10))
+    c.endheaders()
+    assert c.getresponse().status == 400

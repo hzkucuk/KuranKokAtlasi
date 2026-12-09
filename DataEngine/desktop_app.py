@@ -916,6 +916,8 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             self._sync_ai_key_test()
         elif self.path == '/api/db/override':
             self._db_set_override()
+        else:
+            self._json_response({'error': 'Bulunamadi'}, 404)
 
     def do_PUT(self):
         if self.path.startswith('/api/auth/user/'):
@@ -928,6 +930,8 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             self._db_update_root()
         elif self.path.startswith('/api/db/locale/'):
             self._db_save_locale()
+        else:
+            self._json_response({'error': 'Bulunamadi'}, 404)
 
     def do_DELETE(self):
         if self.path.startswith('/api/auth/user/'):
@@ -938,10 +942,20 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             self._delete_dataset()
         elif self.path.startswith('/api/db/root/'):
             self._db_delete_root()
+        else:
+            self._json_response({'error': 'Bulunamadi'}, 404)
+
+    MAX_BODY = 64 * 1024 * 1024   # en buyuk veri seti ~15 MB
 
     def _read_body(self):
-        length = int(self.headers.get('Content-Length', 0))
-        if not length:
+        try:
+            length = int(self.headers.get('Content-Length', 0))
+        except ValueError:
+            return None
+        if not length or length < 0:
+            return None
+        if length > self.MAX_BODY:
+            self.close_connection = True
             return None
         try:
             return json.loads(self.rfile.read(length))
@@ -2436,6 +2450,9 @@ def _start_update_check(win):
     threading.Thread(target=_check, daemon=True).start()
 
 
+_server_ready = threading.Event()
+
+
 def sunucuyu_baslat():
     """Arka planda sessiz bir sunucu başlatır"""
     global PORT, WS_PORT
@@ -2446,16 +2463,31 @@ def sunucuyu_baslat():
             log_system.info('SQLite veritabani baslatildi')
         except Exception as e:
             log_system.error('SQLite baslatilamadi, JSON fallback aktif', error=str(e))
-    _ThreadingServer.allow_reuse_address = True
+    # Windows'ta SO_REUSEADDR baska bir surecin kullandigi portu da
+    # paylastirir; orada kapali tutulur.
+    _ThreadingServer.allow_reuse_address = os.name != 'nt'
+    httpd = None
+    candidates = range(PORT, PORT + 20) if AUTO_PORT else [PORT]
+    for port in candidates:
+        try:
+            httpd = _ThreadingServer((HOST, port), ProjeHandler)
+            PORT = port
+            break
+        except OSError:
+            continue
+    if httpd is None:
+        log_system.error('HTTP port kullanimda', port=PORT)
+        _server_ready.set()
+        return
     if AUTO_PORT:
-        PORT = _find_free_port(HOST, PORT)
         WS_PORT = _find_free_port(HOST, PORT + 1)
     ws_thread = threading.Thread(
         target=ws_server.start, args=(HOST, WS_PORT), daemon=True
     )
     ws_thread.start()
+    _server_ready.set()
     try:
-        with _ThreadingServer((HOST, PORT), ProjeHandler) as httpd:
+        with httpd:
             ip = get_local_ip()
             _load_users()
             log_system.info('HTTP sunucu baslatildi', url=f'http://127.0.0.1:{PORT}', network=f'http://{ip}:{PORT}')
@@ -2562,7 +2594,9 @@ if __name__ == '__main__':
         t.daemon = True
         t.start()
 
-        time.sleep(1)
+        # Sunucu portu baglayana kadar bekle (eskiden sabit 1 sn uyku vardi
+        # ve PORT degismeden okunabiliyordu).
+        _server_ready.wait(timeout=15)
 
         def on_closing():
             """Pencere kapanırken temizlik"""
