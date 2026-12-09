@@ -72,8 +72,14 @@ def backup_db(dest_path):
     dst = sqlite3.connect(dest_path)
     try:
         src.backup(dst)
-    finally:
+    except Exception:
         dst.close()
+        try:
+            os.remove(dest_path)
+        except OSError:
+            pass
+        raise
+    dst.close()
 
 
 # ===================================================================
@@ -627,32 +633,35 @@ def data_audit(conn=None):
 #  TAM VERI YUKLEMESI (Frontend 3D viz icin — JSON yerine)
 # ===================================================================
 
-def _db_signature():
-    """Veritabani dosyalarinin degisim imzasi: her commit WAL'i degistirir."""
-    sig = []
-    for suffix in ('', '-wal'):
-        try:
-            st = os.stat(DB_PATH + suffix)
-            sig.append((st.st_mtime_ns, st.st_size))
-        except OSError:
-            sig.append(None)
-    return tuple(sig)
-
-
 _full_cache = {}
 _full_cache_lock = threading.Lock()
+_watcher = None   # hic yazmayan, uzun omurlu baglanti: PRAGMA data_version icin
+
+
+def _db_signature():
+    """Veritabaninin degisim imzasi. PRAGMA data_version, BASKA bir baglanti
+    ya da surec commit ettiginde artar; bu yuzden yalniz okuyan tek bir
+    gozcu baglantida okunur. (Dosya mtime/boyutu bir commit'i kacirabilir.)
+    _full_cache_lock altinda cagrilmalidir."""
+    global _watcher
+    if _watcher is None:
+        _watcher = get_connection()
+    return _watcher.execute("PRAGMA data_version").fetchone()[0]
 
 
 def _cached(name, builder, conn):
-    """Ayni veritabani durumu icin sonucu bir kez uretir (yalniz paylasilan baglantida)."""
+    """Ayni veritabani durumu icin sonucu bir kez uretir.
+    Acik bir baglanti verilirse (ornegin bir islem icinden) onbellek atlanir:
+    o baglantinin henuz commit edilmemis gorunumu paylasilmamali."""
     if conn is not None:
         return builder(conn)
-    sig = _db_signature()
+    conn = get_db()   # once: ilk cagrida init_db yazar, imza ondan sonra okunmali
     with _full_cache_lock:
+        sig = _db_signature()
         hit = _full_cache.get(name)
         if hit and hit[0] == sig:
             return hit[1]
-    value = builder(get_db())
+    value = builder(conn)
     with _full_cache_lock:
         _full_cache[name] = (sig, value)
     return value

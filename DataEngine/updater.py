@@ -147,6 +147,28 @@ def check_for_update(mode='server'):
         return {'available': False, 'error': str(e)}
 
 
+def _zip_sqlite_snapshot(zf, db_path, arcname):
+    """WAL modundaki veritabanini sqlite yedek API'siyle tutarli bir kopyaya
+    alip ZIP'e yazar. Dosyayi dogrudan kopyalamak -wal icindeki son
+    degisiklikleri kaybeder."""
+    import sqlite3
+    tmp_dir = tempfile.mkdtemp(prefix='sgx_bak_')
+    snap = os.path.join(tmp_dir, 'quran.db')
+    try:
+        src = sqlite3.connect(db_path, timeout=10)
+        try:
+            dst = sqlite3.connect(snap)
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+        finally:
+            src.close()
+        zf.write(snap, arcname)
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def create_backup():
     """Kullanıcı verilerini ZIP olarak yedekle.
 
@@ -176,7 +198,9 @@ def create_backup():
         # Kullanıcı verileri (%APPDATA%)
         for item in user_items:
             fp = os.path.join(user_data_dir, item)
-            if os.path.isfile(fp):
+            if item == 'quran.db' and os.path.isfile(fp):
+                _zip_sqlite_snapshot(zf, fp, item)
+            elif os.path.isfile(fp):
                 zf.write(fp, item)
             elif os.path.isdir(fp):
                 for root, _, files in os.walk(fp):

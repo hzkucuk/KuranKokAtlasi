@@ -1,3 +1,4 @@
+import os
 import hashlib
 
 from conftest import call, login
@@ -180,4 +181,32 @@ def test_oversized_body_rejected(server):
     c.putheader('Content-Type', 'application/json')
     c.putheader('Content-Length', str(10 ** 10))
     c.endheaders()
-    assert c.getresponse().status == 400
+    assert c.getresponse().status == 413
+
+
+def test_cache_sees_other_connection_commits(tmp_path, monkeypatch):
+    """Onbellek, baska bir baglantinin commit'ini PRAGMA data_version ile gormeli."""
+    import shutil, sqlite3, threading
+    import db as quran_db
+    import db_schema
+    src = os.path.join(os.path.dirname(__file__), '..', 'DataEngine', 'quran.db')
+    dbp = tmp_path / 'quran.db'
+    shutil.copy(src, dbp)
+    monkeypatch.setattr(db_schema, 'DB_PATH', str(dbp))
+    monkeypatch.setattr(quran_db, 'DB_PATH', str(dbp), raising=False)
+    monkeypatch.setattr(quran_db, '_local', threading.local())
+    monkeypatch.setattr(quran_db, '_schema_ready', False)
+    monkeypatch.setattr(quran_db, '_watcher', None)
+    monkeypatch.setattr(quran_db, '_full_cache', {})
+    calls = []
+    def builder(conn):
+        calls.append(1)
+        return len(calls)
+    assert quran_db._cached('t', builder, None) == 1
+    assert quran_db._cached('t', builder, None) == 1          # ayni durum: onbellekten
+    other = sqlite3.connect(str(dbp))
+    other.execute('CREATE TABLE IF NOT EXISTS _t(x)')
+    other.execute('INSERT INTO _t VALUES (1)')
+    other.commit()
+    other.close()
+    assert quran_db._cached('t', builder, None) == 2          # commit sonrasi yeniden

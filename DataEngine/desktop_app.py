@@ -610,7 +610,8 @@ class WebSocketServer:
 
     def start(self, host, port):
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if os.name != 'nt':
+            srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             srv.bind((host, port))
             srv.listen(20)
@@ -790,6 +791,18 @@ ws_server = WebSocketServer()
 
 
 class ProjeHandler(http.server.SimpleHTTPRequestHandler):
+    timeout = 30   # takilan istemci bir is parcacigini sonsuza dek tutmasin
+
+    def finish(self):
+        try:
+            super().finish()
+        finally:
+            if _HAS_DB:
+                try:
+                    quran_db.close_db()   # bu istegin is parcacigi baglantisi
+                except Exception:
+                    pass
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT_DIR, **kwargs)
 
@@ -956,6 +969,8 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             return None
         if length > self.MAX_BODY:
             self.close_connection = True
+            self._json_response({'error': 'İstek çok büyük'}, 413)
+            self._body_rejected = True
             return None
         try:
             return json.loads(self.rfile.read(length))
@@ -963,6 +978,8 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             return None
 
     def _json_response(self, data, code=200):
+        if getattr(self, '_body_rejected', False) and code != 413:
+            return   # 413 zaten gonderildi; cagiranin 400'u ikinci yanit olmasin
         body = json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
         gz = (len(body) > 32 * 1024 and
               'gzip' in self.headers.get('Accept-Encoding', '').lower())
@@ -2450,7 +2467,8 @@ def _start_update_check(win):
     threading.Thread(target=_check, daemon=True).start()
 
 
-_server_ready = threading.Event()
+_server_ready = threading.Event()   # sunucu denemesi bitti (basarili ya da degil)
+_server_ok = threading.Event()      # HTTP portu bu surece baglandi
 
 
 def sunucuyu_baslat():
@@ -2477,7 +2495,7 @@ def sunucuyu_baslat():
             continue
     if httpd is None:
         log_system.error('HTTP port kullanimda', port=PORT)
-        _server_ready.set()
+        _server_ready.set()   # _server_ok bos kalir: pencere acilmaz
         return
     if AUTO_PORT:
         WS_PORT = _find_free_port(HOST, PORT + 1)
@@ -2485,6 +2503,7 @@ def sunucuyu_baslat():
         target=ws_server.start, args=(HOST, WS_PORT), daemon=True
     )
     ws_thread.start()
+    _server_ok.set()
     _server_ready.set()
     try:
         with httpd:
@@ -2597,6 +2616,18 @@ if __name__ == '__main__':
         # Sunucu portu baglayana kadar bekle (eskiden sabit 1 sn uyku vardi
         # ve PORT degismeden okunabiliyordu).
         _server_ready.wait(timeout=15)
+        if not _server_ok.is_set():
+            # Port alinamadi: o portta baska bir surec olabilir, pencere ona
+            # (kopruyle birlikte) acilmamali.
+            log_system.error('Sunucu baslatilamadi, pencere acilmiyor', port=PORT)
+            try:
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(
+                    0, f"Port {PORT} kullanımda. config.json'da başka bir port seçin "
+                       "ya da \"auto_port\": true yapın.", "Sunucu başlatılamadı", 0x10)
+            except Exception:
+                print(f'Sunucu baslatilamadi: port {PORT} kullanimda', file=sys.stderr)
+            sys.exit(1)
 
         def on_closing():
             """Pencere kapanırken temizlik"""
