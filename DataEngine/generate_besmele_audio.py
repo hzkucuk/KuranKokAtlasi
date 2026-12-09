@@ -58,11 +58,11 @@ def generate(api_key: str) -> bool:
         }
     }).encode("utf-8")
 
-    url = f"{TTS_URL}?key={api_key}"
+    url = TTS_URL
     req = urllib.request.Request(
         url,
         data=payload,
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
         method="POST"
     )
 

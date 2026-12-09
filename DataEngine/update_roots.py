@@ -70,7 +70,7 @@ def get_api_key():
 def call_gemini(prompt, api_key, max_retries=3):
     """Gemini API cagrisi."""
     import requests
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
     
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
@@ -82,7 +82,7 @@ def call_gemini(prompt, api_key, max_retries=3):
     
     for attempt in range(max_retries):
         try:
-            resp = requests.post(url, json=payload, timeout=60)
+            resp = requests.post(url, json=payload, headers={'x-goog-api-key': api_key}, timeout=60)
             if resp.status_code == 429:
                 wait = 15 * (attempt + 1)
                 print(f"    Rate limit, {wait}s bekleniyor...")

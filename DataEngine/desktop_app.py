@@ -215,8 +215,14 @@ def _load_keys():
 
 def _save_keys(keys):
     _ensure_dir()
-    with open(KEYS_FILE, 'w', encoding='utf-8') as f:
+    # Dosyayi yalniz sahibi okuyabilsin (Windows'ta kullanici profili zaten kisisel).
+    fd = os.open(KEYS_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
         f.write(base64.b64encode(json.dumps(keys).encode('utf-8')).decode('utf-8'))
+    try:
+        os.chmod(KEYS_FILE, 0o600)
+    except OSError:
+        pass
 
 
 def _load_env_api_key():
@@ -473,8 +479,11 @@ def _load_users():
 
 def _save_users(users):
     _ensure_dir()
-    with open(USERS_FILE, 'w', encoding='utf-8') as f:
+    tmp = USERS_FILE + '.tmp'
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
         json.dump(users, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, USERS_FILE)
 
 
 SESSION_TTL = 12 * 3600          # oturum, son kullanimdan 12 saat sonra duser

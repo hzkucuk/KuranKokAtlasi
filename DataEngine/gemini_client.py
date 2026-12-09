@@ -30,7 +30,12 @@ RETRY_DELAYS = [1, 2, 4, 8, 16]
 
 def _api_url():
     """Her çağrıda güncel API URL'sini döner."""
-    return f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL_NAME}:generateContent?key={API_KEY}"
+    return f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL_NAME}:generateContent"
+
+
+def _api_headers():
+    """Anahtar URL'de degil baslikta gider (loglara ve vekil sunuculara dusmez)."""
+    return {"x-goog-api-key": API_KEY or ""}
 
 
 # ── Yardımcı Fonksiyonlar ──────────────────────────────────
@@ -80,7 +85,7 @@ async def call_gemini(session, prompt, semaphore, response_mime="application/jso
     async with semaphore:
         for delay in RETRY_DELAYS:
             try:
-                async with session.post(_api_url(), json=payload, timeout=30) as response:
+                async with session.post(_api_url(), json=payload, headers=_api_headers(), timeout=30) as response:
                     if response.status == 200:
                         result = await response.json()
                         return parse_gemini_result(result)

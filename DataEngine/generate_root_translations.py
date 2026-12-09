@@ -67,11 +67,11 @@ def call_gemini(api_key, prompt):
         }
     }).encode('utf-8')
 
-    url = f"{API_URL}?key={api_key}"
+    url = API_URL
     req = urllib.request.Request(
         url,
         data=payload,
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
         method="POST"
     )
 
