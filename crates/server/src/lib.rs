@@ -4,6 +4,7 @@
 //! Ayrintili uc listesi: docs/v2/API.md.
 
 pub mod api;
+pub mod auth;
 pub mod config;
 pub mod db;
 pub mod hosts;
@@ -11,6 +12,7 @@ pub mod http;
 pub mod logging;
 pub mod paths;
 pub mod state;
+pub mod util;
 
 use axum::{
     body::Body,

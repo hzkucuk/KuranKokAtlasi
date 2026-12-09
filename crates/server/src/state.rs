@@ -1,6 +1,6 @@
 //! Sunucunun paylasilan durumu.
 
-use crate::{config::Config, hosts::HostPolicy, paths::AppPaths};
+use crate::{auth::Auth, config::Config, db::Db, hosts::HostPolicy, paths::AppPaths};
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::Arc;
 
@@ -10,6 +10,9 @@ pub struct AppState {
     pub cfg: Config,
     pub paths: AppPaths,
     pub hosts: HostPolicy,
+    /// Acilamadiysa None: /api/db/* 503 doner (v1 'SQLite modulu yuklu degil').
+    pub db: Option<Db>,
+    pub auth: Auth,
     /// Gercekten baglanilan port (auto_port ile config'tekinden farkli olabilir).
     port: AtomicU16,
 }
@@ -22,7 +25,15 @@ impl AppState {
             extra: cfg.allowed_hosts.clone(),
         };
         let port = AtomicU16::new(cfg.port);
-        Arc::new(Self { cfg, paths, hosts, port })
+        let db = match Db::open(paths.db_path()) {
+            Ok(d) => Some(d),
+            Err(e) => {
+                tracing::error!("Veritabani acilamadi: {e}");
+                None
+            }
+        };
+        let auth = Auth::new(paths.users_file());
+        Arc::new(Self { cfg, paths, hosts, db, auth, port })
     }
 
     pub fn port(&self) -> u16 {

@@ -438,7 +438,7 @@ fn missing_translations(c: &Connection, total_roots: i64, distinct: bool) -> DbR
 /// v1 db_schema.get_integrity_report
 pub fn integrity(c: &Connection) -> DbResult<Value> {
     let roots = count(c, "SELECT COUNT(*) FROM roots", [])?;
-    Ok(json!({
+    let mut r = json!({
         "verses": count(c, "SELECT COUNT(*) FROM verses", [])?,
         "roots": roots,
         "verse_roots": count(c, "SELECT COUNT(*) FROM verse_roots", [])?,
@@ -451,7 +451,11 @@ pub fn integrity(c: &Connection) -> DbResult<Value> {
         "orphan_roots": col::<String, _>(c, "SELECT r.root FROM roots r LEFT JOIN verse_roots vr ON r.root = vr.root WHERE vr.root IS NULL", [])?,
         "missing_meanings": col::<String, _>(c, "SELECT root FROM roots WHERE meaning_tr IS NULL OR TRIM(meaning_tr) = ''", [])?,
         "missing_translations": missing_translations(c, roots, false)?,
-    }))
+    });
+    let empty = |k: &str| r[k].as_array().is_none_or(Vec::is_empty);
+    let healthy = empty("fk_violations") && empty("orphan_roots") && empty("missing_meanings");
+    r["healthy"] = json!(healthy);
+    Ok(r)
 }
 
 fn id_surah<P: Params>(c: &Connection, sql: &str, p: P) -> DbResult<Vec<Value>> {
@@ -493,8 +497,8 @@ pub fn audit(c: &Connection) -> DbResult<Value> {
         "no_roots": no_roots,
         "empty_meal": empty_meal,
         "empty_dipnot_count": empty_dipnot,
-        "empty_tefsir_count": empty_tefsir.len(),
         "empty_tefsir": empty_tefsir,
+        "empty_tefsir_count": empty_tefsir.len(),
         "empty_meaning": col::<String, _>(c, "SELECT root FROM roots WHERE meaning_tr IS NULL OR TRIM(meaning_tr) = ''", [])?,
         "empty_pronunciation": col::<String, _>(c, "SELECT root FROM roots WHERE pronunciation IS NULL OR TRIM(pronunciation) = ''", [])?,
         "orphan_roots": col::<String, _>(c, "SELECT r.root FROM roots r LEFT JOIN verse_roots vr ON r.root = vr.root WHERE vr.root IS NULL", [])?,
