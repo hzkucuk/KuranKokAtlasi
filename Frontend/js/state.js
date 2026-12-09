@@ -1,7 +1,7 @@
 ﻿/** SemantikGalaksi — Paylaşılan Durum Değişkenleri */
 
 // Uygulama versiyonu (tek kaynak: VERSION dosyası → build sırasında buraya yansır)
-APP_VERSION = '1.5.0';
+APP_VERSION = '1.5.1';
 
 // Tohumlu rastgele sayi uretecleri (yerlesim konumlari yeniden yuklemede ayni kalsin)
 var mulberry32 = (a) => () => {
