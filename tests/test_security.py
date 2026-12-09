@@ -139,10 +139,21 @@ def test_windows_reserved_and_nfd_names(app):
     assert app._safe_name(nfd) == unicodedata.normalize('NFC', nfd)
 
 
-def test_large_json_is_gzipped(app, server, monkeypatch):
+def test_large_json_is_gzipped(app, server, monkeypatch, tmp_path):
     import gzip as _gz
     import json as _json
     import urllib.request
+    # Gercek quran.db'ye dokunmamak icin gecici kopya kullanilir.
+    import shutil
+    import db as quran_db
+    import db_schema
+    tmp_db = str(tmp_path / 'quran.db')
+    shutil.copy2(db_schema.DB_PATH, tmp_db)
+    monkeypatch.setattr(db_schema, 'DB_PATH', tmp_db)
+    monkeypatch.setattr(quran_db, 'DB_PATH', tmp_db)
+    monkeypatch.setattr(db_schema.get_connection, '__defaults__', (tmp_db,))
+    monkeypatch.setattr(quran_db, '_local', __import__('threading').local())
+    monkeypatch.setattr(quran_db, '_schema_ready', False)
     monkeypatch.setattr(app, '_HAS_DB', True)
     tok = login(server)['token']
     req = urllib.request.Request(server + '/api/db/data',

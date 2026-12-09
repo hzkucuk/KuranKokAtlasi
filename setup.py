@@ -57,6 +57,14 @@ if os.path.isdir(js_dir):
                 (os.path.join(js_dir, f), os.path.join("Frontend", "js", f))
             )
 
+# Frontend/vendor/ (yerel three.js eklentileri; alt klasorlerle birlikte)
+vendor_dir = os.path.join(FRONTEND_DIR, "vendor")
+for root, _dirs, files in os.walk(vendor_dir):
+    for f in files:
+        src = os.path.join(root, f)
+        rel = os.path.relpath(src, FRONTEND_DIR)
+        include_files.append((src, os.path.join("Frontend", rel)))
+
 # Frontend/datasets/ dizini (boş bile olsa oluştur)
 datasets_dir = os.path.join(FRONTEND_DIR, "datasets")
 if os.path.isdir(datasets_dir):

@@ -23,8 +23,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Remove non-public files
-        run: rm -rf .github i.html
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Yalniz arayuz ve ondan uretilen veri yayimlanir: DataEngine/, veritabanlari,
+      # config.json ve notlar Pages'e cikmaz.
+      - name: Build site
+        run: |
+          python DataEngine/tools/build_web_data.py --db DataEngine/quran.db --out _site/Frontend/data
+          cp index.html _site/
+          rsync -a --exclude datasets --exclude data Frontend/ _site/Frontend/
+          du -sh _site
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -32,7 +42,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
 
       - name: Deploy to GitHub Pages
         id: deployment

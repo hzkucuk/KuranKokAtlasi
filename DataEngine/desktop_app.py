@@ -418,7 +418,8 @@ def _is_loopback(addr):
 
 def _allowed_hosts():
     """Host basligi icin kabul edilen adlar (DNS rebinding'e karsi)."""
-    hosts = {'127.0.0.1', 'localhost', '[::1]', SERVER_IP, get_local_ip()}
+    hosts = {'127.0.0.1', 'localhost', '[::1]', SERVER_IP, get_local_ip(),
+             socket.gethostname(), socket.gethostname() + '.local'}
     if HOST not in ('0.0.0.0', '::', ''):
         hosts.add(HOST)
     hosts.update(h.strip().lower() for h in _config.get('allowed_hosts', []) if isinstance(h, str))
