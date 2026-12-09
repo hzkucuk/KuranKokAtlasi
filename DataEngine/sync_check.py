@@ -41,7 +41,7 @@ else:
 
 # AI Fallback
 try:
-    from ai_parser import AIParser, load_generated_parser, get_parser_status
+    from ai_parser import AIParser, get_parser_status
     _HAS_AI = True
 except ImportError:
     _HAS_AI = False
@@ -367,7 +367,7 @@ _last_parse_method = "builtin"
 
 
 def parse_surah_page(html, sure_no):
-    """3 katmanli parse: 1) Yerlesik  2) Uretilmis parser  3) AI cikartma.
+    """2 katmanli parse: 1) Yerlesik  2) AI ile JSON cikartma (kod calistirilmaz).
     Doner: {ayet_no: {ayet, meal, dipnot, has_tefsir}} veya None"""
     global _last_parse_method
     expected = SURAH_VERSE_COUNTS.get(sure_no, 0)
@@ -378,29 +378,12 @@ def parse_surah_page(html, sure_no):
         _last_parse_method = "builtin"
         return result
 
-    # --- Katman 2: AI-uretilmis parser (varsa) ---
-    if _HAS_AI:
-        gen_parser = load_generated_parser()
-        if gen_parser:
-            try:
-                result = gen_parser(html, sure_no)
-                if result and len(result) >= expected * 0.9:
-                    _last_parse_method = "generated"
-                    return result
-            except Exception:
-                pass
-
-    # --- Katman 3: Claude AI dogrudan cikartma ---
+    # --- Katman 2: Claude AI dogrudan cikartma ---
     if _ai_parser:
         try:
             result = _ai_parser.extract_verses(html, sure_no)
             if result and len(result) >= expected * 0.5:
                 _last_parse_method = "ai_extract"
-                # Basarili AI cikartma — yeni parser uret ve kaydet
-                try:
-                    _ai_parser.generate_and_save_parser(html, sure_no)
-                except Exception:
-                    pass
                 return result
         except Exception:
             pass
