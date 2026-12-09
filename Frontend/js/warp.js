@@ -8,7 +8,10 @@ var warpTo = (node) => {
     var _k = _isSurahStart ? 1 : 0.45;
     warpEnd.set(node.x + 4000 * _k, node.y + 8000 * _k, node.z + 12000 * _k);
     warpDriftDir.copy(warpEnd).sub(warpStart).normalize();
-    showHUD(node);
+    // Sol panel ışık hızı sırasında kapalı kalır, varınca açılır (efekt yarım kalmasın)
+    var _panel = document.getElementById('hud-panel');
+    if (_panel && _panel.classList.contains('hud-open') && typeof closeHUD === 'function') closeHUD();
+    warpPendingHud = node;
     try { localStorage.setItem('sgx_last_node', node.id); } catch(e) {}
 };
 window.warpToId = (id) => { var t = nodes.find(n => n.id === id); if(t) warpTo(t); };
@@ -158,6 +161,7 @@ var animate = (now) => {
 
         if (T >= T5) {
             warpActive = false; warpPhase = 0; controls.enabled = true;
+            if (warpPendingHud) { var _n = warpPendingHud; warpPendingHud = null; showHUD(_n); }
             warpShakeX = 0; warpShakeY = 0;
             camera.position.copy(warpEnd);
             camera.fov = 65; camera.updateProjectionMatrix();
@@ -188,6 +192,8 @@ var animate = (now) => {
         });
 
         if (selCorona && selCorona.visible) selCorona.material.uniforms.time.value = elapsed;
+        if (galaxyParticles && galaxyParticles.visible) galaxyParticles.material.uniforms.uTime.value = elapsed;
+        if (layoutMorph) stepLayoutMorph(dt);
         // Ayet shader time güncelle
         if (ayahMesh && ayahMesh.material.uniforms && ayahMesh.material.uniforms.time) {
             ayahMesh.material.uniforms.time.value = elapsed;

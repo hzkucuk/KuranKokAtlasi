@@ -94,6 +94,22 @@ var calcLayoutPositions = (surahIds, layoutType) => {
     var ayahScatterR, scatterThickness;
 
     switch(layoutType) {
+        case 'spiral': {
+            // Sarmal Gökada: Fâtiha merkezde, kalan 113 sure Mushaf sırasıyla 4 kola
+            // ardışık bloklar halinde dizilir (1. kol 2–30, 2. kol 31–59 ...). Kollar dışa doğru kıvrılır.
+            ayahScatterR = 0; scatterThickness = 0;
+            var rest = surahIds.slice(1);
+            var per = Math.ceil(rest.length / SPIRAL.arms);
+            surahPosMap[surahIds[0]] = { x: 0, y: 0, z: 0 };
+            rest.forEach((sid, i) => {
+                var arm = Math.floor(i / per), k = i % per;
+                var cnt = Math.min(per, rest.length - arm * per);
+                var t = cnt > 1 ? k / (cnt - 1) : 0;
+                var p = spiralArmPoint(arm, t);
+                surahPosMap[sid] = { x: p.x, y: 0, z: p.z };
+            });
+            break;
+        }
         case 'galaxy': {
             var totalTurns = 4;
             var maxRadius = 25000000;
@@ -257,11 +273,80 @@ var switchLayout = (type) => {
         btn.classList.toggle('active', btn.dataset.layout === type);
     });
     document.getElementById('layout-menu').classList.add('hidden');
+    // Akıcı geçiş: eski konumlar saklanır, yeni sahne kurulunca yıldızlar eski yerlerinden yenisine akar
+    var oldPos = new Map();
+    nodes.forEach(n => { if (n.x !== undefined) oldPos.set(n.id, [n.x, n.y, n.z]); });
     if (originalData) processData(originalData);
     else if (nodes.length > 0) processData({ nodes });
+    if (oldPos.size && perfMode !== 'low') startLayoutMorph(oldPos);
 };
 
-var getLayoutLabel = (type) => { var icons = { galaxy: '🌌', nebula: '🌫️', cube: '📦', sphere: '🔮', allah: '🕋' }; return (icons[type] || '') + ' ' + (type === 'allah' ? 'الله' : t('layout.' + type)); };
+var _morphDummy = new THREE.Object3D();
+var startLayoutMorph = (oldPos) => {
+    if (layoutMorph && layoutMorph.pts) { scene.remove(layoutMorph.pts); layoutMorph.pts.geometry.dispose(); layoutMorph.pts.material.dispose(); }
+    var ayFrom = new Float32Array(ayahNodes.length * 3), ayTo = new Float32Array(ayahNodes.length * 3);
+    ayahNodes.forEach((a, i) => {
+        var o = oldPos.get(a.id) || [a.x, a.y, a.z];
+        ayFrom.set(o, i * 3); ayTo.set([a.x, a.y, a.z], i * 3);
+    });
+    var sFrom = surahGroups.map(g => { var n = g.userData.nodeData; return oldPos.get(n.id) || [n.x, n.y, n.z]; });
+    var sTo = surahGroups.map(g => [g.position.x, g.position.y, g.position.z]);
+    // Akış parçacıkları: uzaktan küreler piksel altında kalır; geçiş boyunca her ayet renkli bir nokta olarak görünür
+    var mpos = new Float32Array(ayFrom), mcol = new Float32Array(ayahNodes.length * 3);
+    for (var ci = 0; ci < ayahNodes.length; ci++) {
+        var cc = new THREE.Color(); ayahMesh.getColorAt(ci, cc);
+        mcol[ci * 3] = cc.r * 0.8; mcol[ci * 3 + 1] = cc.g * 0.8; mcol[ci * 3 + 2] = cc.b * 0.8;   // bloom eşiğinin altında
+    }
+    var mg = new THREE.BufferGeometry();
+    mg.setAttribute('position', new THREE.BufferAttribute(mpos, 3));
+    mg.setAttribute('color', new THREE.BufferAttribute(mcol, 3));
+    var morphPts = new THREE.Points(mg, new THREE.PointsMaterial({
+        size: 2, sizeAttenuation: false, vertexColors: true, transparent: true,
+        depthWrite: false   // normal karışım: yoğun yerde üst üste binip beyaz buluta dönmesin
+    }));
+    morphPts.frustumCulled = false;
+    morphPts.raycast = function () {};
+    scene.add(morphPts);
+    layoutMorph = { t: 0, dur: 1.6, ayFrom, ayTo, sFrom, sTo, pts: morphPts };
+    if (lineSegments) lineSegments.visible = false;
+    if (galaxyParticles) galaxyParticles.material.uniforms.uFade.value = 0;
+    stepLayoutMorph(0);
+};
+
+// Her karede çağrılır (warp.js animate); bitince çizgiler geri gelir
+var stepLayoutMorph = (dt) => {
+    var m = layoutMorph;
+    if (!m) return;
+    m.t += dt;
+    var p = Math.min(m.t / m.dur, 1);
+    var e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+    var f = m.ayFrom, to = m.ayTo, d = _morphDummy;
+    for (var i = 0, n = ayahNodes.length; i < n; i++) {
+        var k = i * 3;
+        d.position.set(f[k] + (to[k] - f[k]) * e, f[k + 1] + (to[k + 1] - f[k + 1]) * e, f[k + 2] + (to[k + 2] - f[k + 2]) * e);
+        d.updateMatrix();
+        ayahMesh.setMatrixAt(i, d.matrix);
+        if (m.pts) { var pa = m.pts.geometry.attributes.position.array; pa[k] = d.position.x; pa[k + 1] = d.position.y; pa[k + 2] = d.position.z; }
+    }
+    ayahMesh.instanceMatrix.needsUpdate = true;
+    if (m.pts) {
+        m.pts.geometry.attributes.position.needsUpdate = true;
+        // Sonda yumuşakça söner, kök çizgileri geri gelir
+        m.pts.material.opacity = p < 0.8 ? 1 : 1 - (p - 0.8) / 0.2;
+    }
+    surahGroups.forEach((g, i) => {
+        var a = m.sFrom[i], b = m.sTo[i];
+        g.position.set(a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e);
+    });
+    if (galaxyParticles) galaxyParticles.material.uniforms.uFade.value = e;
+    if (p >= 1) {
+        if (lineSegments) lineSegments.visible = true;
+        if (m.pts) { scene.remove(m.pts); m.pts.geometry.dispose(); m.pts.material.dispose(); }
+        layoutMorph = null;
+    }
+};
+
+var getLayoutLabel = (type) => { var icons = { spiral: '🌀', galaxy: '🌌', nebula: '🌫️', cube: '📦', sphere: '🔮', allah: '🕋' }; return (icons[type] || '') + ' ' + (type === 'allah' ? 'الله' : t('layout.' + type)); };
 
 var updateStatsPanel = () => {
     var p = document.getElementById('stats-panel');
@@ -383,6 +468,15 @@ var processData = (data) => {
                 node.x = sp.x + Math.cos(miniTheta) * miniR;
                 node.y = sp.y + miniH;
                 node.z = sp.z + Math.sin(miniTheta) * miniR;
+            } else if (currentLayout === 'spiral') {
+                // Ayçiçeği düzeni: ayetler sıra numarasıyla, sure güneşinin çevresinde düz bir diske
+                // altın açıyla dizilir; 2. ayet merkeze en yakın, son ayet en dışta.
+                var j = ayahNum - 1;
+                var rr = SPIRAL.ayahStep * Math.sqrt(j + 1.5);
+                var th = j * 2.399963229728653 + parseInt(surahNum) * 0.7;
+                node.x = sp.x + Math.cos(th) * rr;
+                node.y = sp.y;
+                node.z = sp.z + Math.sin(th) * rr;
             } else if (currentLayout === 'galaxy') {
                 var angle = _rng() * Math.PI * 2;
                 var dist = (_rng() * 0.7 + 0.3) * ayahScatterR;
@@ -417,7 +511,7 @@ var processData = (data) => {
     var lG = new THREE.BufferGeometry();
     lG.setAttribute('position', new THREE.Float32BufferAttribute(lineV, 3));
     lG.setAttribute('color', new THREE.Float32BufferAttribute(lineC, 3));
-    var lineOpacity = currentLayout === 'galaxy' ? 0.012 : 0.03;
+    var lineOpacity = (currentLayout === 'galaxy' || currentLayout === 'spiral') ? 0.012 : 0.03;
     lineSegments = new THREE.LineSegments(lG, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: lineOpacity, blending: THREE.AdditiveBlending, depthWrite: false }));
     lineSegments.renderOrder = 1; scene.add(lineSegments);
 
@@ -441,7 +535,16 @@ var processData = (data) => {
         ayahMesh.setColorAt(i, c);
     });
     ayahMesh.instanceColor.needsUpdate = true;
+    ayahMesh.frustumCulled = false;   // örnekler 25M birime yayılı; tek küre sınırıyla kırpılmasın
     scene.add(ayahMesh);
+
+    // Sarmal Gökada: kolları dolduran dekoratif parçacıklar (seçilmez, düşük modda gizli)
+    if (galaxyParticles) { scene.remove(galaxyParticles); galaxyParticles.geometry.dispose(); galaxyParticles.material.dispose(); galaxyParticles = null; }
+    if (currentLayout === 'spiral') {
+        galaxyParticles = buildGalaxyParticles();
+        galaxyParticles.visible = perfMode !== 'low';
+        scene.add(galaxyParticles);
+    }
 
     // Seçili ayetin koronası (tek mesh, seçime taşınır; sure güneşlerininkiyle aynı shader)
     if (selCorona) scene.remove(selCorona);
@@ -528,4 +631,80 @@ var placeSelCorona = (n) => {
     selCorona.position.set(n.x, n.y, n.z);
     selCorona.material.uniforms.uColor.value.set(parts[0] === '1' ? 0xff0000 : getRootCSSColor(parts[0]));
     selCorona.material.uniforms.uSeed.value = (parseInt(parts[0]) * 13 + parseInt(parts[1])) * 0.731;
+};
+
+// --- Sarmal Gökada ---
+var SPIRAL = { arms: 4, minR: 1800000, maxR: 22000000, spin: 1.25 * Math.PI, ayahStep: 14000 };
+
+// Kol üzerinde t∈[0,1] noktası (sure yerleşimi ve parçacıklar aynı eğriyi kullanır)
+var spiralArmPoint = (arm, t) => {
+    var r = SPIRAL.minR + t * (SPIRAL.maxR - SPIRAL.minR);
+    var th = arm / SPIRAL.arms * Math.PI * 2 + t * SPIRAL.spin;
+    return { x: Math.cos(th) * r, z: Math.sin(th) * r, r: r };
+};
+
+var galaxyParticleVS = `
+    uniform float uTime;
+    attribute vec3 aColor;
+    attribute float aSeed;
+    varying vec3 vColor;
+    varying float vAlpha;
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
+    void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = clamp(4.5e7 * (0.4 + aSeed * 0.8) / max(-mv.z, 1.0), 1.0, 5.0);
+        vColor = aColor;
+        vAlpha = 0.6 + 0.4 * sin(uTime * 0.8 + aSeed * 40.0);
+        gl_Position = projectionMatrix * mv;
+        #include <logdepthbuf_vertex>
+    }
+`;
+var galaxyParticleFS = `
+    uniform float uFade;
+    varying vec3 vColor;
+    varying float vAlpha;
+    #include <logdepthbuf_pars_fragment>
+    void main() {
+        #include <logdepthbuf_fragment>
+        float d = length(gl_PointCoord - 0.5);
+        float a = smoothstep(0.5, 0.0, d) * vAlpha * uFade;
+        gl_FragColor = vec4(vColor * a, a);
+    }
+`;
+
+var buildGalaxyParticles = () => {
+    var N = 40000;
+    var rng = makeLayoutRng('spiral-particles');
+    var pos = new Float32Array(N * 3), col = new Float32Array(N * 3), seed = new Float32Array(N);
+    var inner = new THREE.Color(0xffb070), outer = new THREE.Color(0x4a6bff), c = new THREE.Color();
+    for (var i = 0; i < N; i++) {
+        var arm = i % SPIRAL.arms;
+        var t = Math.pow(rng(), 1.3);
+        var p = spiralArmPoint(arm, t);
+        var spread = 0.06 * p.r + 250000;
+        var rx = Math.pow(rng(), 3) * (rng() < 0.5 ? -1 : 1) * spread;
+        var ry = Math.pow(rng(), 3) * (rng() < 0.5 ? -1 : 1) * spread * 0.2;
+        var rz = Math.pow(rng(), 3) * (rng() < 0.5 ? -1 : 1) * spread;
+        pos[i * 3] = p.x + rx; pos[i * 3 + 1] = ry; pos[i * 3 + 2] = p.z + rz;
+        c.copy(inner).lerp(outer, t);
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+        seed[i] = rng();
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+    var m = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uFade: { value: 1 } },
+        vertexShader: galaxyParticleVS,
+        fragmentShader: galaxyParticleFS,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+    });
+    var pts = new THREE.Points(g, m);
+    pts.frustumCulled = false;
+    pts.raycast = function () {};
+    return pts;
 };

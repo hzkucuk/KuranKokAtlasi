@@ -127,6 +127,7 @@ var applyPerformanceMode = () => {
     nebulaMeshes.forEach(function(m) { m.visible = !isLow; });
     cosmicDustLanes.forEach(function(m) { m.visible = !isLow; });
     coronaMeshes.forEach(function(m) { m.visible = !isLow; });
+    if (galaxyParticles) galaxyParticles.visible = !isLow;
     if (selCorona) { if (isLow) selCorona.visible = false; else if (currentHudNode) placeSelCorona(currentHudNode); }
     if (spaceDust) spaceDust.visible = !isLow;
     var btn = document.getElementById('perf-btn');

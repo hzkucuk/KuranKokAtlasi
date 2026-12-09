@@ -19,7 +19,7 @@ var updateHighlightLines = (n) => {
                 var p2 = new THREE.Vector3(b.x, b.y, b.z);
                 var path = new THREE.LineCurve3(p1, p2);
                 var pairData = { n1: a.id, n2: b.id, root: root };
-                var tubeR = currentLayout === 'galaxy' ? 18 : 65;   // ince: göz almasın
+                var tubeR = (currentLayout === 'galaxy' || currentLayout === 'spiral') ? 18 : 65;   // ince: göz almasın
                 // Ana ışın — neon beam shader
                 var tubeG = new THREE.TubeGeometry(path, 1, tubeR, 8, false);
                 var tubeM = new THREE.Mesh(tubeG, new THREE.ShaderMaterial({
@@ -419,7 +419,7 @@ var _updateHudNav = (n) => {
 
 var _hudNavigate = (targetId) => {
     var target = nodes.find(nd => nd.id === targetId);
-    if (target) { warpTo(target); showHUD(target); }
+    if (target) warpTo(target);   // panel warp sonunda açılır
 };
 
 window.hudNavFirst = () => {

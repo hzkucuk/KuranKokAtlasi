@@ -44,6 +44,8 @@ var I18n = (function () {
         'header.analyzer': 'Kök Analiz Motoru',
 
         // Layout Menu
+        'layout.spiral': 'Sarmal Gökada',
+        'layout.spiralDesc': 'Mushaf sırasıyla 4 kol — düzenli ayet diskleri',
         'layout.galaxy': 'Galaksi',
         'layout.galaxyDesc': 'Arşimed spirali — Samanyolu modeli',
         'layout.nebula': 'Bulutsu',
