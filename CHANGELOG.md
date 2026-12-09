@@ -1,6 +1,11 @@
 # CHANGELOG
 
-## [1.5.1] - 2026-12-10 -- Guvenlik ve Kararlilik Duzeltmeleri
+## [1.5.2] - 2026-12-09 -- Amiri Yazi Tipi Uygulamada
+### Degistirilen
+- Amiri yazi tipi (SIL OFL 1.1) uygulamaya eklendi: Besmele hatti ve Arapca metinler internetsiz de dogru gorunur.
+- Sunucu .woff2 dosyalarini dogru turle verir.
+
+## [1.5.1] - 2026-12-09 -- Guvenlik ve Kararlilik Duzeltmeleri
 ### Guvenlik
 - Sunucu varsayilan olarak yalniz 127.0.0.1'i dinler; Host basligi izin listesi (DNS rebinding), CORS kaldirildi.
 - Sifreler scrypt ile saklanir (eski SHA-256 ozetleri girisde yukseltilir); giris deneme siniri, oturum suresi.

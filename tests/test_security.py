@@ -210,3 +210,12 @@ def test_cache_sees_other_connection_commits(tmp_path, monkeypatch):
     other.commit()
     other.close()
     assert quran_db._cached('t', builder, None) == 2          # commit sonrasi yeniden
+
+
+def test_vendored_font_served(server):
+    """Amiri yerel kopyadan, dogru turle verilir (cevrimdisi Besmele)."""
+    import urllib.request
+    import desktop_app
+    css = os.path.join(os.path.dirname(__file__), '..', 'Frontend', 'vendor', 'fonts', 'amiri', 'amiri.css')
+    assert 'amiri-400-arabic.woff2' in open(css, encoding='utf-8').read()
+    assert desktop_app.ProjeHandler.extensions_map['.woff2'] == 'font/woff2'

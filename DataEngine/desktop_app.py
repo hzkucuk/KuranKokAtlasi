@@ -790,6 +790,9 @@ ws_server = WebSocketServer()
 
 class ProjeHandler(http.server.SimpleHTTPRequestHandler):
     timeout = 30   # takilan istemci bir is parcacigini sonsuza dek tutmasin
+    # Windows kayit defterinde olmayabilir: yerel Amiri yazi tipi dogru turle gitsin
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
+                      '.woff2': 'font/woff2'}
 
     def finish(self):
         try:
