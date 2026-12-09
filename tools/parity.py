@@ -60,6 +60,8 @@ def start_python(base):
     quran_db._local = threading.local()
     quran_db._schema_ready = False
     app._HAS_DB = True
+    if getattr(app, '_sync_mod', None) is not None:
+        app._sync_mod.DB_PATH = dbp
     httpd = app._ThreadingServer(('127.0.0.1', 0), app.ProjeHandler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return f'http://127.0.0.1:{httpd.server_address[1]}', httpd
@@ -200,11 +202,39 @@ CASES = [
     # sistem
     ('GET', '/api/online-users', None, 'viewer1'),
     ('GET', '/api/logs', None, 'editor1'),
+    # sync (ag gerektirmeyenler)
+    ('GET', '/api/sync/status', None, 'editor1'),
+    ('GET', '/api/sync/status', None, 'admin'),
+    ('GET', '/api/sync/backups', None, 'viewer1'),
+    ('GET', '/api/sync/backups', None, 'admin'),
+    ('GET', '/api/sync/parser-status', None, 'editor1'),
+    ('GET', '/api/sync/parser-status', None, 'admin'),
+    ('POST', '/api/sync/notify', None, 'editor1'),
+    ('POST', '/api/sync/notify', None, 'admin'),
+    ('POST', '/api/sync/notify', {'message': 'Merhaba', 'total_fixes': 3}, 'admin'),
+    ('POST', '/api/sync/scan', {'sure_no': 1}, 'editor1'),
+    ('POST', '/api/sync/scan', {'sure_no': 1}, 'admin'),  # gercek site (ag gerekir)
+    ('POST', '/api/sync/scan', None, 'admin'),
+    ('POST', '/api/sync/scan', {}, 'admin'),
+    ('POST', '/api/sync/scan', {'x': 1}, 'admin'),
+    ('POST', '/api/sync/scan', {'sure_no': 0}, 'admin'),
+    ('POST', '/api/sync/scan', {'sure_no': 115}, 'admin'),
+    ('POST', '/api/sync/scan', {'sure_no': 'abc'}, 'admin'),
+    ('POST', '/api/sync/scan', {'sure_no': None}, 'admin'),
+    ('POST', '/api/sync/fix', None, 'admin'),
+    ('POST', '/api/sync/fix', {'sure_no': -3}, 'admin'),
+    ('POST', '/api/sync/fix', {'sure_no': 'x'}, 'admin'),
+    ('POST', '/api/sync/ai-key', {'api_key': 'x'}, 'viewer1'),
+    ('POST', '/api/sync/ai-key', None, 'admin'),
+    ('POST', '/api/sync/ai-key', {'api_key': ''}, 'admin'),
+    ('POST', '/api/sync/ai-key-test', {'api_key': 'x'}, 'editor1'),
+    ('POST', '/api/sync/ai-key-test', None, 'admin'),
+    ('POST', '/api/sync/ai-key-test', {'model': 'm'}, 'admin'),
     ('GET', '/api/info', None, None),
 ]
 
 # Zamana/makineye bagli alanlar: yalniz varligi karsilastirilir.
-IGNORE = {'timestamp', 'modifiedAt', 'modified', 'date', 'connected_at', 'logDir', 'changed_at', 'port', 'wsPort', 'url'}
+IGNORE = {'timestamp', 'modifiedAt', 'modified', 'date', 'connected_at', 'logDir', 'changed_at', 'port', 'wsPort', 'url', 'db_path', 'db_size', 'size'}
 
 
 def diff(a, b, path='$'):

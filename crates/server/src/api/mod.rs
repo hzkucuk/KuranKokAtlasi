@@ -9,6 +9,7 @@ mod db_read;
 mod db_write;
 mod files;
 mod info;
+mod sync;
 mod system;
 
 pub fn routes() -> Router<Shared> {
@@ -16,4 +17,5 @@ pub fn routes() -> Router<Shared> {
         .merge(files::routes())
         .merge(system::routes())
         .merge(db_write::routes())
+        .merge(sync::routes())
 }

@@ -12,6 +12,7 @@ pub mod http;
 pub mod logging;
 pub mod paths;
 pub mod state;
+pub mod sync;
 pub mod util;
 pub mod ws;
 
