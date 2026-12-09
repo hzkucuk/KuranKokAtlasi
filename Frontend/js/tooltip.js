@@ -37,8 +37,10 @@ var buildTooltipContent = (n, showCloseBtn) => {
 
 var showTooltip = (n, x, y) => {
     var tooltip = document.getElementById('tooltip');
-    if (lastHoveredId === n.id) { if (!tooltip.matches(':hover')) clampTooltip(tooltip, x, y); return; }
-    hudTooltipPinned = false;
+    _cancelTooltipHide();
+    // Aynı yıldız: kutu yerinde kalır (fareyi takip ederse kutuya ulaşılamaz)
+    if (lastHoveredId === n.id) return;
+    if (hudTooltipPinned) return;   // sabitlenmiş kutu başka yıldızın üstünden geçerken değişmez
     lastHoveredId = n.id;
     tooltip.innerHTML = buildTooltipContent(n, false);
     tooltip.style.display = 'block';
@@ -78,6 +80,8 @@ window.showHudItemTooltip = showHudItemTooltip;
 
 var showLineTooltip = (pair, x, y) => {
     var tooltip = document.getElementById('tooltip');
+    _cancelTooltipHide();
+    if (hudTooltipPinned || lastHoveredId === 'line_' + pair.n1 + '_' + pair.n2) return;   // yerinde kalsın
     var rootColor = getRootCSSColor(pair.root);
     var rootPron = getRootPron(pair.root);
     var s1 = pair.n1.split(':'); var s2 = pair.n2.split(':');
@@ -113,7 +117,7 @@ var showLineTooltip = (pair, x, y) => {
 var hideTooltip = () => { if (hudTooltipPinned) return; var t = document.getElementById('tooltip'); t.style.display = 'none'; t.style.pointerEvents = 'none'; lastHoveredId = null; clearTimeout(hoverTimeout); };
 window.hideTooltip = hideTooltip;
 
-var closeHudTooltip = () => { hudTooltipPinned = false; var t = document.getElementById('tooltip'); t.style.display = 'none'; t.style.pointerEvents = 'none'; lastHoveredId = null; clearTimeout(hoverTimeout); };
+var closeHudTooltip = () => { _cancelTooltipHide(); hudTooltipPinned = false; var t = document.getElementById('tooltip'); t.style.display = 'none'; t.style.pointerEvents = 'none'; lastHoveredId = null; clearTimeout(hoverTimeout); };
 window.closeHudTooltip = closeHudTooltip;
 
 var toggleRootDetail = (root, el) => {
@@ -184,3 +188,75 @@ var toggleHudRootDetail = (root, el) => {
     }
 };
 window.toggleHudRootDetail = toggleHudRootDetail;
+
+// --- Kutuya ulaşma payı, sabitleme, taşıma, ekrana sığdırma ---
+var _ttHideTimer = null;
+var _cancelTooltipHide = () => { if (_ttHideTimer) { clearTimeout(_ttHideTimer); _ttHideTimer = null; } };
+// Fare yıldızdan kutuya giderken boşluktan geçer: hemen değil, kısa bir süre sonra gizle
+var scheduleHideTooltip = () => {
+    var t = document.getElementById('tooltip');
+    if (!t || hudTooltipPinned || t.style.display === 'none' || _ttHideTimer) return;
+    _ttHideTimer = setTimeout(() => {
+        _ttHideTimer = null;
+        if (!t.matches(':hover')) hideTooltip();
+    }, 700);
+};
+window.scheduleHideTooltip = scheduleHideTooltip;
+
+var _keepTooltipInView = (t) => {
+    if (!t || t.style.display === 'none') return;
+    var r = t.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+    var left = r.left, top = r.top;
+    if (r.right > vw - 16) left = Math.max(16, vw - r.width - 16);
+    if (r.bottom > vh - 16) top = Math.max(16, vh - r.height - 16);
+    if (left !== r.left) t.style.left = left + 'px';
+    if (top !== r.top) t.style.top = top + 'px';
+};
+
+var _pinTooltip = (t) => {
+    _cancelTooltipHide();
+    hudTooltipPinned = true;
+    if (!t.querySelector('.tt-close')) {
+        var b = document.createElement('button');
+        b.className = 'tt-close';
+        b.textContent = '✕';
+        b.title = 'Kapat (Esc)';
+        b.setAttribute('style', 'position:sticky;top:0;float:right;margin:-8px -8px 0 8px;width:28px;height:28px;border-radius:50%;border:1px solid rgba(0,242,255,0.4);background:rgba(0,10,20,0.9);color:#e2e8f0;cursor:pointer;z-index:10;');
+        b.onclick = (e) => { e.stopPropagation(); closeHudTooltip(); };
+        t.insertBefore(b, t.firstChild);
+    }
+};
+
+(function () {
+    var t = document.getElementById('tooltip');
+    if (!t) return;
+    t.addEventListener('mouseenter', _cancelTooltipHide);
+    t.addEventListener('mouseleave', scheduleHideTooltip);
+    // İçerik değişip kutu büyüyünce (kök ayrıntısı açılınca) ekranın içine geri çek
+    if (window.ResizeObserver) new ResizeObserver(() => _keepTooltipInView(t)).observe(t);
+    // İçine tıklayınca sabitlenir; boş yerinden tutup sürüklenir
+    var drag = null;
+    t.addEventListener('pointerdown', (e) => {
+        _pinTooltip(t);
+        if (e.target.closest('[onclick], button, a, input, .mini-root-tag')) return;
+        if (e.offsetX > t.clientWidth) return;   // kaydırma çubuğu
+        var r = t.getBoundingClientRect();
+        drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+        t.style.cursor = 'grabbing';
+        e.preventDefault();
+    });
+    window.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        t.style.left = (e.clientX - drag.dx) + 'px';
+        t.style.top = (e.clientY - drag.dy) + 'px';
+    });
+    window.addEventListener('pointerup', () => {
+        if (!drag) return;
+        drag = null;
+        t.style.cursor = '';
+        _keepTooltipInView(t);
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && t.style.display !== 'none') closeHudTooltip();
+    });
+})();

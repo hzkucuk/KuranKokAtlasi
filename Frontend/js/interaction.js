@@ -41,7 +41,7 @@ var onMouseMove = (event) => {
             if (pair) { showLineTooltip(pair, event.clientX, event.clientY); return; }
         }
     }
-    hideTooltip();
+    scheduleHideTooltip();
 };
 
 // Sürükleme (kamerayı döndürme) bırakılınca tarayıcı bunu tıklama sayar: basılan yerden
