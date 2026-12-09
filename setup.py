@@ -152,7 +152,7 @@ shortcut_table = [
     (
         "DesktopShortcut",           # Shortcut ID
         "DesktopFolder",             # Directory
-        "Kur'an-ı Kerim Kök Atlası",  # Name
+        "Kuran Kok Atlasi",          # Name (ASCII: MSI kod sayfasi 1252'de 'ı' yok)
         "TARGETDIR",                 # Component
         "[TARGETDIR]KuranKokAtlasi.exe",  # Target
         None,                        # Arguments
@@ -166,7 +166,7 @@ shortcut_table = [
     (
         "StartMenuShortcut",
         "StartMenuFolder",
-        "Kur'an-ı Kerim Kök Atlası",
+        "Kuran Kok Atlasi",
         "TARGETDIR",
         "[TARGETDIR]KuranKokAtlasi.exe",
         None,
@@ -218,7 +218,7 @@ executables = [
         script=os.path.join("DataEngine", "desktop_app.py"),
         base="gui",                                 # Konsol penceresi gösterme
         target_name="KuranKokAtlasi.exe",
-        shortcut_name="Kur'an-ı Kerim Kök Atlası",
+        shortcut_name="Kuran Kok Atlasi",
         shortcut_dir="StartMenuFolder",
         icon=os.path.join(ROOT_DIR, "app_icon.ico"),
     ),

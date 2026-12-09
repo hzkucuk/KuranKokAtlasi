@@ -136,10 +136,16 @@ jobs:
 
             ### 📋 Değişiklikler
             Detaylı değişiklik listesi için [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/master/CHANGELOG.md) dosyasına bakın.
+          # Once yalniz Server MSI: v1.5.0 ve oncesinin guncelleyicisi ilk .msi'yi alir
           files: |
             ${{ steps.msi.outputs.SERVER_PATH }}
-            ${{ steps.msi.outputs.CLIENT_PATH }}
-            dist/SHA256SUMS.txt
           draft: false
           prerelease: false
           generate_release_notes: false
+
+      - name: Upload Client MSI and checksums
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ steps.msi.outputs.CLIENT_PATH }}
+            dist/SHA256SUMS.txt

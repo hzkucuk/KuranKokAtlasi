@@ -1121,6 +1121,8 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             return
         username = urllib.parse.unquote(self.path[len('/api/auth/user/'):])
         body = self._read_body()
+        if getattr(self, '_body_rejected', False):
+            return
         role = body.get('role', 'viewer') if body else 'viewer'
         if role not in ('admin', 'editor', 'viewer'):
             role = 'viewer'
@@ -2334,6 +2336,8 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             self._json_response({'error': 'Yetkisiz'}, 403)
             return
         body = self._read_body() or {}
+        if getattr(self, '_body_rejected', False):
+            return
         message = body.get('message', 'Veritabani guncellendi')
         total_fixes = body.get('total_fixes', 0)
         try:
@@ -2613,7 +2617,9 @@ if __name__ == '__main__':
 
         # Sunucu portu baglayana kadar bekle (eskiden sabit 1 sn uyku vardi
         # ve PORT degismeden okunabiliyordu).
-        _server_ready.wait(timeout=15)
+        if not _server_ready.wait(timeout=60):
+            # Ilk acilista buyuk veritabani hazirlanirken gecikebilir; port hatasi degil
+            _server_ready.wait(timeout=120)
         if not _server_ok.is_set():
             # Port alinamadi: o portta baska bir surec olabilir, pencere ona
             # (kopruyle birlikte) acilmamali.
