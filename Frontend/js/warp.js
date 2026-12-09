@@ -258,6 +258,8 @@ var animate = (now) => {
     }
     if (composer) {
         // Warp mesh'lerini bloom'dan hariç tut
+        // Bulanıklık açıkken çizgiler de sahneyle birlikte bulanıklaşsın: hepsi composer'dan geçer
+        if (warpBlurPass && warpBlurPass.enabled) { composer.render(); return; }
         var _wV = warpMesh && warpMesh.visible;
         var _bV = warpBg && warpBg.visible;
         if (warpMesh) warpMesh.visible = false;

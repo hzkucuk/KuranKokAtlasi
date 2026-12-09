@@ -19,14 +19,14 @@ var updateHighlightLines = (n) => {
                 var p2 = new THREE.Vector3(b.x, b.y, b.z);
                 var path = new THREE.LineCurve3(p1, p2);
                 var pairData = { n1: a.id, n2: b.id, root: root };
-                var tubeR = currentLayout === 'galaxy' ? 40 : 150;
+                var tubeR = currentLayout === 'galaxy' ? 18 : 65;   // ince: göz almasın
                 // Ana ışın — neon beam shader
                 var tubeG = new THREE.TubeGeometry(path, 1, tubeR, 8, false);
                 var tubeM = new THREE.Mesh(tubeG, new THREE.ShaderMaterial({
                     uniforms: {
                         uColor: { value: color },
                         uTime: { value: 0 },
-                        uOpacity: { value: 0.9 },
+                        uOpacity: { value: 0.55 },
                         uFocus: { value: _focusPos },
                         uFocusR: { value: _focusR }
                     },
@@ -42,12 +42,12 @@ var updateHighlightLines = (n) => {
                 scene.add(tubeM);
                 highlightLines.push(tubeM);
                 // Dış glow — daha geniş, daha yumuşak
-                var glowG = new THREE.TubeGeometry(path, 1, tubeR * 2.5, 8, false);
+                var glowG = new THREE.TubeGeometry(path, 1, tubeR * 2.2, 8, false);
                 var glowM = new THREE.Mesh(glowG, new THREE.ShaderMaterial({
                     uniforms: {
                         uColor: { value: color },
                         uTime: { value: 0 },
-                        uOpacity: { value: 0.12 },
+                        uOpacity: { value: 0.07 },
                         uFocus: { value: _focusPos },
                         uFocusR: { value: _focusR }
                     },

@@ -201,9 +201,9 @@ var neonBeamFS = `
         // Kenar glow — yumuşak azalma
         float edgeGlow = pow(nDotV, 0.4) * 0.3;
         float intensity = (core * 0.7 + edgeGlow) * flow * pulse;
-        vec3 col = uColor * intensity * 1.5;
-        // Parlak çekirdek beyazlaşma
-        col = mix(col, vec3(1.0), core * core * 0.3);
+        vec3 col = uColor * intensity * 0.85;
+        // Parlak çekirdek: hafif beyazlaşma (HDR bloom'da göz almasın)
+        col = mix(col, vec3(1.0), core * core * 0.12);
         // Işınların seçili kürede üst üste binip ekranı beyaza boğmaması için:
         // kürenin çevresinde ve kameranın dibinde sönerler
         float fd = length(vWorld - uFocus);

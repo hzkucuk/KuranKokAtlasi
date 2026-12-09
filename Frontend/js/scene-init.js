@@ -87,12 +87,12 @@ var init = () => {
             void main() {
                 vec2 c = vUv - 0.5;
                 float d = length(c);
-                float ca = uStrength * 0.012 * d;
+                float ca = uStrength * 0.016 * d;
                 vec3 acc = vec3(0.0);
                 float w = 0.0;
-                for (int i = 0; i < 12; i++) {
-                    float f = float(i) / 11.0;
-                    vec2 uv = 0.5 + c * (1.0 - uStrength * 0.35 * f * d);
+                for (int i = 0; i < 16; i++) {
+                    float f = float(i) / 15.0;
+                    vec2 uv = 0.5 + c * (1.0 - uStrength * 0.6 * f * (0.3 + d));
                     vec3 col;
                     col.r = texture2D(tDiffuse, uv + c * ca).r;
                     col.g = texture2D(tDiffuse, uv).g;
@@ -225,7 +225,7 @@ var init = () => {
 
     // WebGL Hyperspace warp — Star Wars Lightspeed Jump
     {
-        var WARP_COUNT = 10000;
+        var WARP_COUNT = 1500;   // az ama belirgin yıldız
         var baseGeom = new THREE.InstancedBufferGeometry();
         baseGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
             0.0,-0.5,0.0,  1.0,-0.5,0.0,  1.0,0.5,0.0,
@@ -288,7 +288,7 @@ var init = () => {
             '',
             '  vAlpha = bright * depth * depth * smoothstep(0.0, 0.03, z);',
             '  // Yüksek hızda ÇOK parlak — ekranı dolduran çizgiler',
-            '  vAlpha *= (1.0 + smoothstep(40.0, 150.0, uSpeed) * 2.0);',
+            '  vAlpha *= (1.0 + smoothstep(40.0, 150.0, uSpeed) * 1.2);',
             '  vT = position.x;',
             '  vBright = bright;',
             '  vDepth = depth;',
