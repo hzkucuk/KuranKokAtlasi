@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'v*'
+  # Elle: surum olusturmadan deneme derlemesi (MSI'lar yapit olarak kalir).
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,79 +14,70 @@ jobs:
   build-msi:
     name: Build MSI & Create Release
     runs-on: windows-latest
-    env:
-      PYTHONUTF8: "1"
-      PYTHONIOENCODING: "utf-8"
 
     steps:
-      - name: Set UTF-8 codepage
-        run: chcp 65001
-        shell: cmd
-
-      - name: Debug info
-        run: echo "Tag=${{ github.ref_name }} Repo=${{ github.repository }}"
-
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
+      - name: Rust
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r DataEngine/requirements.txt
-          pip install "cx_Freeze>=7.0"
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Tauri CLI
+        run: npm install -g @tauri-apps/cli@2
 
       - name: Extract version from tag
         id: version
         shell: bash
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then V="${GITHUB_REF_NAME#v}"; else V="$(tr -d '[:space:]' < VERSION)"; fi
+          echo "VERSION=$V" >> $GITHUB_OUTPUT
 
-      - name: Check tag matches VERSION
+      - name: Check tag matches versions
+        if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: |
+          V="${{ steps.version.outputs.VERSION }}"
           FILE_VERSION="$(tr -d '[:space:]' < VERSION)"
-          if [ "$FILE_VERSION" != "${{ steps.version.outputs.VERSION }}" ]; then
-            echo "::error::Etiket (${{ steps.version.outputs.VERSION }}) ile VERSION dosyasi ($FILE_VERSION) farkli"
-            exit 1
-          fi
+          CARGO_VERSION="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          TAURI_VERSION="$(grep -m1 '"version"' src-tauri/tauri.conf.json | cut -d'"' -f4)"
+          for x in "$FILE_VERSION" "$CARGO_VERSION" "$TAURI_VERSION"; do
+            if [ "$x" != "$V" ]; then
+              echo "::error::Etiket ($V) ile surum dosyalari farkli: VERSION=$FILE_VERSION Cargo=$CARGO_VERSION tauri=$TAURI_VERSION"
+              exit 1
+            fi
+          done
+
+      - name: Test
+        run: cargo test -p kka-server --release
 
       - name: Build Server MSI
-        shell: cmd
-        run: |
-          set SG_BUILD_MODE=server
-          python setup.py bdist_msi
+        working-directory: src-tauri
+        run: tauri build --bundles msi
 
-      - name: Rename Server MSI
+      - name: Collect Server MSI
         shell: pwsh
         run: |
-          $msi = Get-ChildItem -Path dist -Filter "*.msi" -Recurse | Select-Object -First 1
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $msi = Get-ChildItem -Path target\release\bundle\msi -Filter "*.msi" | Select-Object -First 1
           if (-not $msi) { Write-Error "Server MSI bulunamadi!"; exit 1 }
-          $newName = "KuranKokAtlasi-${{ steps.version.outputs.VERSION }}-server-win64.msi"
-          Move-Item $msi.FullName "dist\$newName" -Force
-          Write-Host "Server MSI: $newName"
-
-      - name: Clean build directory
-        shell: pwsh
-        run: if (Test-Path "build") { Remove-Item -Recurse -Force "build" }
+          Move-Item $msi.FullName "dist\KuranKokAtlasi-${{ steps.version.outputs.VERSION }}-server-win64.msi" -Force
+          Remove-Item -Recurse -Force target\release\bundle
 
       - name: Build Client MSI
-        shell: cmd
-        run: |
-          set SG_BUILD_MODE=client
-          python setup.py bdist_msi
+        working-directory: src-tauri
+        env:
+          KKA_CLIENT_BUILD: "1"
+        run: tauri build --bundles msi --config tauri.client.conf.json
 
-      - name: Rename Client MSI
+      - name: Collect Client MSI
         shell: pwsh
         run: |
-          $msi = Get-ChildItem -Path dist -Filter "*.msi" -Recurse | Where-Object { $_.Name -notlike "*server*" } | Select-Object -First 1
+          $msi = Get-ChildItem -Path target\release\bundle\msi -Filter "*.msi" | Select-Object -First 1
           if (-not $msi) { Write-Error "Client MSI bulunamadi!"; exit 1 }
-          $newName = "KuranKokAtlasi-${{ steps.version.outputs.VERSION }}-client-win64.msi"
-          Move-Item $msi.FullName "dist\$newName" -Force
-          Write-Host "Client MSI: $newName"
+          Move-Item $msi.FullName "dist\KuranKokAtlasi-${{ steps.version.outputs.VERSION }}-client-win64.msi" -Force
 
       - name: Write SHA256SUMS.txt
         shell: pwsh
@@ -95,22 +88,35 @@ jobs:
           [System.IO.File]::WriteAllText("$PWD\dist\SHA256SUMS.txt", ($lines -join "`n") + "`n")
           Get-Content dist\SHA256SUMS.txt
 
+      # 1.5.0 ve oncesinin guncelleyicisi "Server" (buyuk S) gecen adi arar.
+      - name: Legacy-named Server copy
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force legacy | Out-Null
+          Copy-Item "dist\KuranKokAtlasi-${{ steps.version.outputs.VERSION }}-server-win64.msi" "legacy\KuranKokAtlasi-Server-${{ steps.version.outputs.VERSION }}-win64.msi"
+
       - name: Collect MSI info
         id: msi
         shell: pwsh
         run: |
-          $serverMsi = Get-ChildItem -Path dist -Filter "*server*.msi" | Select-Object -First 1
-          $clientMsi = Get-ChildItem -Path dist -Filter "*client*.msi" | Select-Object -First 1
-          echo "SERVER_PATH=$($serverMsi.FullName)" >> $env:GITHUB_OUTPUT
-          echo "SERVER_NAME=$($serverMsi.Name)" >> $env:GITHUB_OUTPUT
-          echo "SERVER_SIZE=$([math]::Round($serverMsi.Length/1MB, 2)) MB" >> $env:GITHUB_OUTPUT
-          echo "CLIENT_PATH=$($clientMsi.FullName)" >> $env:GITHUB_OUTPUT
-          echo "CLIENT_NAME=$($clientMsi.Name)" >> $env:GITHUB_OUTPUT
-          echo "CLIENT_SIZE=$([math]::Round($clientMsi.Length/1MB, 2)) MB" >> $env:GITHUB_OUTPUT
-          Write-Host "Server: $($serverMsi.Name) ($([math]::Round($serverMsi.Length/1MB, 2)) MB)"
-          Write-Host "Client: $($clientMsi.Name) ($([math]::Round($clientMsi.Length/1MB, 2)) MB)"
+          $s = Get-Item "dist\KuranKokAtlasi-${{ steps.version.outputs.VERSION }}-server-win64.msi"
+          $c = Get-Item "dist\KuranKokAtlasi-${{ steps.version.outputs.VERSION }}-client-win64.msi"
+          echo "SERVER_NAME=$($s.Name)" >> $env:GITHUB_OUTPUT
+          echo "SERVER_SIZE=$([math]::Round($s.Length/1MB, 2)) MB" >> $env:GITHUB_OUTPUT
+          echo "CLIENT_NAME=$($c.Name)" >> $env:GITHUB_OUTPUT
+          echo "CLIENT_SIZE=$([math]::Round($c.Length/1MB, 2)) MB" >> $env:GITHUB_OUTPUT
+
+      - name: Upload test build
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: msi-${{ steps.version.outputs.VERSION }}
+          path: |
+            dist/*.msi
+            dist/SHA256SUMS.txt
 
       - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           name: "${{ github.ref_name }} — Kur'an-ı Kerim Kök Atlası"
@@ -120,32 +126,24 @@ jobs:
             ### 📦 Kurulum
             | Paket | Boyut | Açıklama |
             |-------|-------|----------|
-            | **${{ steps.msi.outputs.SERVER_NAME }}** | ${{ steps.msi.outputs.SERVER_SIZE }} | Tam kurulum — sunucu + tüm veri dosyaları |
-            | **${{ steps.msi.outputs.CLIENT_NAME }}** | ${{ steps.msi.outputs.CLIENT_SIZE }} | Terminal kurulumu — JSON veriler sunucudan alınır |
+            | **${{ steps.msi.outputs.SERVER_NAME }}** | ${{ steps.msi.outputs.SERVER_SIZE }} | Tam kurulum — sunucu + tüm veriler |
+            | **${{ steps.msi.outputs.CLIENT_NAME }}** | ${{ steps.msi.outputs.CLIENT_SIZE }} | Terminal — ağdaki bir sunucuya bağlanır |
 
             1. Aşağıdan ihtiyacınıza uygun MSI dosyasını indirin
-            2. Çift tıklayarak kurulum sihirbazını başlatın
+            2. Çift tıklayarak kurun; önceki sürüm otomatik kaldırılır, verileriniz (%APPDATA%\KuranKokAtlasi) korunur
             3. Masaüstündeki veya Başlat Menüsündeki kısayoldan çalıştırın
 
             ### ℹ️ Bilgi
-            - Python runtime **gömülü** — ayrıca Python kurmanıza gerek yok
-            - **Server**: Kendi başına çalışır, tüm veriler dahil
-            - **Client**: Ağdaki bir Server'a bağlanır (`config.json` ile `server_ip` ayarlayın)
-            - Masaüstü + Başlat Menüsü kısayolları otomatik oluşturulur
-            - Denetim Masası → Program Kaldır ile temiz kaldırma
+            - **Server**: Kendi başına çalışır. Ağdan erişim için `%APPDATA%\KuranKokAtlasi\config.json` içinde `"host": "0.0.0.0"` yapın.
+            - **Terminal**: `config.json` içinde `server_ip` / `server_port` ile sunucuya bağlanır.
+            - `KuranKokAtlasi-Server-…-win64.msi`, Server paketinin aynısıdır; eski sürümlerin otomatik güncelleyicisi bu adı arar.
 
             ### 📋 Değişiklikler
-            Detaylı değişiklik listesi için [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/master/CHANGELOG.md) dosyasına bakın.
-          # Once yalniz Server MSI: v1.5.0 ve oncesinin guncelleyicisi ilk .msi'yi alir
+            Ayrıntılar için [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md).
           files: |
-            ${{ steps.msi.outputs.SERVER_PATH }}
+            dist/*.msi
+            dist/SHA256SUMS.txt
+            legacy/*.msi
           draft: false
           prerelease: false
           generate_release_notes: false
-
-      - name: Upload Client MSI and checksums
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            ${{ steps.msi.outputs.CLIENT_PATH }}
-            dist/SHA256SUMS.txt

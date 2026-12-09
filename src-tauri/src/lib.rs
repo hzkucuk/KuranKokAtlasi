@@ -4,6 +4,7 @@
 //! Terminal modu: sunucu acilmaz, pencere config.json'daki sunucuya baglanir.
 
 mod bridge;
+mod updater;
 
 use kka_server::{config::{Config, RunMode}, paths, AppState};
 use std::path::PathBuf;
@@ -41,8 +42,28 @@ fn resource(app: &tauri::App, rel: &str) -> Option<PathBuf> {
     app.path().resource_dir().ok().map(|d| d.join(rel)).filter(|p| p.exists())
 }
 
+/// Terminal paketi KKA_CLIENT_BUILD=1 ile derlenir: varsayilan mod terminal.
+const CLIENT_BUILD: bool = option_env!("KKA_CLIENT_BUILD").is_some();
+
+/// Ilk acilista duzenlenebilir config.json (v1'deki dosyanin aynisi).
+fn write_default_config(path: &std::path::Path) {
+    if path.exists() {
+        return;
+    }
+    let mode = if CLIENT_BUILD { "client" } else { "server" };
+    let body = format!(
+        "{{\n  \"mode\": \"{mode}\",\n  \"port\": 8080,\n  \"host\": \"127.0.0.1\",\n  \"auto_port\": false,\n  \"server_ip\": \"127.0.0.1\",\n  \"server_port\": 8080,\n  \"allowed_hosts\": []\n}}\n"
+    );
+    let _ = std::fs::write(path, body);
+}
+
 pub fn run() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if CLIENT_BUILD {
+        // Terminal paketi sunucu acmaz; komut satiri yine de onceliklidir.
+        args.insert(0, "client".into());
+        args.insert(0, "--mode".into());
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![bridge::save_file, bridge::save_lang_pref, bridge::do_update])
@@ -53,6 +74,8 @@ pub fn run() {
             let web_root = resource(app, "Frontend").unwrap_or_else(|| PathBuf::from("Frontend"));
             let bundled_db = resource(app, "quran.db").or_else(|| Some(PathBuf::from("DataEngine/quran.db")));
             let p = paths::AppPaths::new(data_dir, web_root);
+            let _ = std::fs::create_dir_all(&p.data_dir);
+            write_default_config(&p.config_file());
             let cfg = Config::load(&p.config_file(), &args);
             let mode = cfg.mode;
 
@@ -115,7 +138,23 @@ pub fn run() {
                     .data_directory(p.webview_dir())
                     .additional_browser_args("--autoplay-policy=no-user-gesture-required");
             }
-            builder.build()?;
+            let win = builder.build()?;
+
+            // Kurulu (Windows, surum derlemesi) uygulamada arka planda guncelleme denetimi.
+            if cfg!(windows) && !cfg!(debug_assertions) {
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                    match updater::check(mode).await {
+                        Ok(Some(u)) => {
+                            let js = updater::toast_js(&u);
+                            *updater::PENDING.lock() = Some(u);
+                            let _ = win.eval(js);
+                        }
+                        Ok(None) => {}
+                        Err(e) => tracing::warn!(error = %e, "Guncelleme denetlenemedi"),
+                    }
+                });
+            }
 
             app.manage(Ctx { paths: p, mode });
             Ok(())

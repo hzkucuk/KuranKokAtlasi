@@ -41,8 +41,22 @@ pub fn save_lang_pref(ctx: State<'_, Ctx>, code: String) {
     }
 }
 
-/// Bekleyen dogrulanmis guncellemeyi kurar (7. asamada baglanacak).
+/// Bekleyen dogrulanmis guncellemeyi kurar: yedek -> indir -> dogrula -> msiexec -> kapan.
+/// Sayfadan adres alinmaz; yalniz updater::check'in buldugu surum kurulur.
 #[tauri::command]
-pub fn do_update() -> serde_json::Value {
-    serde_json::json!({ "error": "Bekleyen güncelleme yok" })
+pub async fn do_update(app: tauri::AppHandle, ctx: State<'_, Ctx>) -> Result<serde_json::Value, ()> {
+    let Some(u) = crate::updater::PENDING.lock().clone() else {
+        return Ok(serde_json::json!({ "error": "Bekleyen güncelleme yok" }));
+    };
+    match crate::updater::download_and_install(&ctx.paths, &u).await {
+        Ok(()) => {
+            tracing::info!(surum = %u.latest, "Guncelleme baslatildi, uygulama kapaniyor");
+            app.exit(0);
+            Ok(serde_json::json!({ "ok": true }))
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "Guncelleme basarisiz");
+            Ok(serde_json::json!({ "error": e }))
+        }
+    }
 }

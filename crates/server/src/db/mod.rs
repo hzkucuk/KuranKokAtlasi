@@ -18,13 +18,16 @@ use std::sync::Arc;
 const SCHEMA_SQL: &str = include_str!("schema.sql");
 const POOL_MAX: usize = 8;
 
+/// Ad -> (data_version, JSON baytlari).
+type Cache = HashMap<&'static str, (i64, Arc<Vec<u8>>)>;
+
 pub type DbResult<T> = Result<T, rusqlite::Error>;
 
 pub struct Db {
     path: PathBuf,
     pool: Mutex<Vec<Connection>>,
     watcher: Mutex<Option<Connection>>,
-    cache: Mutex<HashMap<&'static str, (i64, Arc<Vec<u8>>)>>,
+    cache: Mutex<Cache>,
 }
 
 fn open(path: &Path) -> DbResult<Connection> {
@@ -131,6 +134,21 @@ impl Db {
         }
         res
     }
+}
+
+/// Acik bir Db olmadan (ornegin guncelleme yedegi) tutarli anlik kopya.
+pub fn snapshot(src: &Path, dest: &Path) -> DbResult<()> {
+    let res = (|| {
+        let s = open(src)?;
+        let mut d = Connection::open(dest)?;
+        let b = rusqlite::backup::Backup::new(&s, &mut d)?;
+        b.run_to_completion(256, std::time::Duration::from_millis(0), None)?;
+        Ok(())
+    })();
+    if res.is_err() {
+        let _ = std::fs::remove_file(dest);
+    }
+    res
 }
 
 fn init_schema(conn: &Connection) -> DbResult<()> {
