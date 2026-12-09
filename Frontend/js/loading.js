@@ -40,12 +40,7 @@ var _dismissLoading = () => {
 var playBesmeleAudio = () => {
     if (_besmelePlaying) return;
 
-    // Desktop: Python winsound zaten çalıyor, HTML audio'yu atla
-    if (isDesktopMode) {
-        _besmelePlaying = true;
-        return;
-    }
-
+    // v2: masaüstünde de ses arayüzden çalınır (v1'deki Python winsound yok).
     var audio = document.getElementById('besmele-audio');
     if (!audio) return;
     audio.volume = 0.7;
@@ -86,7 +81,7 @@ var playBesmeleAudio = () => {
 
 var fadeBesmeleAudio = () => {
     _besmelePlaying = true;
-    // Desktop: Python winsound'u kesme, doğal bitsin
+    // Sunucuya bağlı (masaüstü/ağ) kullanımda Besmele kesilmez, doğal biter (v1 davranışı).
     if (isDesktopMode) return;
     var audio = document.getElementById('besmele-audio');
     if (!audio || audio.paused) return;

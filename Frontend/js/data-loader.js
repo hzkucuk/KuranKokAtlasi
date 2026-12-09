@@ -290,7 +290,7 @@ var processData = (data) => {
      labelSprites.forEach(s => { _releaseLabelSprite(s); });
      _labelPool = [];
      if (highlightLines) { highlightLines.forEach(l => { scene.remove(l); l.geometry?.dispose(); l.material?.dispose(); }); highlightLines = []; }
-     surahGroups = []; ayahNodes = []; rootMap.clear(); labelSprites = []; lineNodePairs = [];
+     surahGroups = []; coronaMeshes = []; ayahNodes = []; rootMap.clear(); labelSprites = []; lineNodePairs = [];
     nodes = data.nodes.map(n => ({ ...n, roots: Array.isArray(n.roots) ? n.roots : [], dipnot: n.dipnot || '' }));
     // Duplike metin düğümlerinde kök hizalamasını düzelt (Uthmani/Diyanet hat farkı)
     var _diac = /[\u064B-\u0650\u0652-\u0670\u065F\u06D6-\u06ED\u0640\u0651]/g;
@@ -346,6 +346,24 @@ var processData = (data) => {
             var core = new THREE.Mesh(new THREE.SphereGeometry(1500, 64, 64), coreMat);
             core.renderOrder = 2;
             g.add(core);
+
+            // Korona: dışa akan plazma + çıkıntılar (düşük modda gizli, fareyle seçilmez)
+            var coronaMat = new THREE.ShaderMaterial({
+                uniforms: { time: { value: 0.0 }, uColor: { value: c.clone() }, uSeed: { value: parseInt(surahNum) * 7.31 }, uRadius: { value: 1500 } },
+                vertexShader: coronaVS,
+                fragmentShader: coronaFS,
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            var corona = new THREE.Mesh(new THREE.PlaneGeometry(CORONA_EXTENT * 2, CORONA_EXTENT * 2), coronaMat);
+            corona.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1500 * CORONA_EXTENT * 1.5);
+            corona.frustumCulled = false;
+            corona.raycast = function () {};
+            corona.renderOrder = 3;
+            corona.visible = perfMode !== 'low';
+            coronaMeshes.push(corona);
+            g.add(corona);
 
             var sLabel = createTextSprite(`${surahNamesTR[surahNum]} ${surahNum}:1`, true);
             sLabel.position.set(0, 4000, 0);

@@ -108,7 +108,9 @@ var detectWeakDevice = () => {
         var ext = gl.getExtension('WEBGL_debug_renderer_info');
         if (ext) {
             var gpu = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL).toLowerCase();
-            if (/intel|mesa|swiftshader|llvmpipe|apple gpu/i.test(gpu)) return true;
+            if (/intel|mesa|swiftshader|llvmpipe/i.test(gpu)) return true;
+            // "Apple GPU": iPad (masaüstü UA ile gelir, dokunmatik) zayıf; Mac (M serisi) değil.
+            if (/apple gpu/i.test(gpu) && navigator.maxTouchPoints > 1) return true;
         }
     } catch(e) {}
     if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) return true;
@@ -124,6 +126,7 @@ var applyPerformanceMode = () => {
     if (composer) composer.setSize(window.innerWidth, window.innerHeight);
     nebulaMeshes.forEach(function(m) { m.visible = !isLow; });
     cosmicDustLanes.forEach(function(m) { m.visible = !isLow; });
+    coronaMeshes.forEach(function(m) { m.visible = !isLow; });
     if (spaceDust) spaceDust.visible = !isLow;
     var btn = document.getElementById('perf-btn');
     if (btn) {

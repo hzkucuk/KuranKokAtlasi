@@ -19,9 +19,15 @@ var init = () => {
     // 1) Sahne HDR olarak render edilir (tone mapping yok → renkler canlı kalır)
     // 2) Bloom yalnızca HDR parlak noktaları yakalar (rim, filament > 1.0)
     // 3) Son adımda ACES tone mapping uygulanır (renkler korunur)
+    // HalfFloat hedef her GPU'da yazılabilir değil (eski Intel / yazılım render): yoksa 8 bite düşülür.
+    var ext = renderer.extensions;
+    var hdrOK = renderer.capabilities.isWebGL2
+        ? (ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float'))
+        : (ext.has('OES_texture_half_float') && ext.has('OES_texture_half_float_linear') && ext.has('EXT_color_buffer_half_float'));
+    var hdrType = hdrOK ? THREE.HalfFloatType : THREE.UnsignedByteType;
     var hdrRT = new THREE.WebGLRenderTarget(
         window.innerWidth, window.innerHeight,
-        { type: THREE.HalfFloatType }
+        { type: hdrType }
     );
     composer = new THREE.EffectComposer(renderer, hdrRT);
 
@@ -30,10 +36,15 @@ var init = () => {
 
     bloomPass = new THREE.UnrealBloomPass(
         new THREE.Vector2(window.innerWidth, window.innerHeight),
-        0.7,  // strength
-        0.6,  // radius
-        0.3   // threshold
+        hdrOK ? 0.85 : 0.7,  // strength
+        0.6,                 // radius
+        hdrOK ? 0.9 : 0.3    // threshold: HDR'de yalnız gerçekten parlayan (yıldız, korona) bloom'a girer
     );
+    // Vendored UnrealBloomPass hedeflerini 8 bit kurar; HDR'de 1.0 üstü kırpılmasın diye HalfFloat yapılır.
+    if (hdrOK) {
+        [bloomPass.renderTargetBright].concat(bloomPass.renderTargetsHorizontal, bloomPass.renderTargetsVertical)
+            .forEach(function (rt) { rt.texture.type = THREE.HalfFloatType; });
+    }
     composer.addPass(bloomPass);
 
     // ACES Filmic Tone Mapping — bloom'dan SONRA uygulanır

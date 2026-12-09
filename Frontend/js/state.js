@@ -37,6 +37,7 @@ var sceneStats = {
 // Veri yapıları
 var nodes = [];
 var surahGroups = [];
+var coronaMeshes = [];
 var ayahNodes = [];
 var rootMap = new Map();
 var labelSprites = [];

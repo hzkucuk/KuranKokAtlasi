@@ -240,6 +240,9 @@ var sunBodyFS = `
         float dotNV = max(dot(vNormal, vViewDir), 0.0);
         float rim = pow(1.0 - dotNV, 2.5);
         color += uColor * rim * 2.2;
+        // Beyaz sıcak çekirdek: merkez beyaza yanar (HDR, bloom'u besler), renk kenarda kalır
+        float coreHeat = pow(dotNV, 3.0) * (0.55 + 0.45 * n);
+        color = mix(color, vec3(1.0, 0.97, 0.92) * 1.8, coreHeat * 0.45);
         float flag = getFlag(vNormal, uFlagType);
         float pulse = 0.9 + 0.1 * sin(time * 0.4);
         vec3 flagGlow = mix(uColor * 1.5, vec3(1.0, 0.98, 0.95), 0.5);
@@ -406,10 +409,60 @@ var ayahSunFS = `
         float dotNV = max(dot(vNormal, vViewDir), 0.0);
         float rim = pow(1.0 - dotNV, 2.5);
         color += vColor * rim * 2.2;
+        // Beyaz sıcak çekirdek: merkez beyaza yanar (HDR, bloom'u besler), renk kenarda kalır
+        float coreHeat = pow(dotNV, 3.0) * (0.55 + 0.45 * n);
+        color = mix(color, vec3(1.0, 0.97, 0.92) * 1.8, coreHeat * 0.45);
         float flag = getFlag(vNormal, uFlagType);
         float pulse = 0.9 + 0.1 * sin(time * 0.4);
         vec3 flagGlow = mix(vColor * 1.5, vec3(1.0, 0.98, 0.95), 0.5);
         color = mix(color, flagGlow, flag * 0.55 * pulse);
         gl_FragColor = vec4(color, 1.0);
+    }
+`;
+
+// --- Güneş Koronası (kameraya dönük düzlem: dışa akan plazma ışınları + çıkıntılar) ---
+// Düzlem merkezde durur; çekirdek kürenin ön yüzü diski örter, korona yalnız disk dışında görünür.
+var CORONA_EXTENT = 3.2;   // düzlem yarı genişliği / çekirdek yarıçapı
+var coronaVS = `
+    uniform float uRadius;
+    varying vec2 vQ;
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
+    void main() {
+        vQ = position.xy;   // birim: çekirdek yarıçapı
+        vec4 mvPosition = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        mvPosition.xy += position.xy * uRadius;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <logdepthbuf_vertex>
+    }
+`;
+var coronaFS = `
+    uniform float time;
+    uniform vec3 uColor;
+    uniform float uSeed;
+    varying vec2 vQ;
+    ` + noiseShaderCode + `
+    #include <logdepthbuf_pars_fragment>
+    void main() {
+        #include <logdepthbuf_fragment>
+        float r = length(vQ);
+        if (r < 0.9) discard;
+        float h = max(r - 1.0, 0.0);
+        vec2 dir = vQ / r;   // açı yerine yön: atan dikişi olmaz
+        float t = time;
+        // Dışa akan ışınlar (koronal akıntılar)
+        float s1 = ridge(snoise(vec3(dir * 2.5, h * 1.4 - t * 0.30 + uSeed)));
+        float s2 = ridge(snoise(vec3(dir * 6.0, h * 2.8 - t * 0.55 + uSeed * 1.7)));
+        float streak = s1 * 0.6 + s2 * 0.4;
+        float fall = exp(-h * 2.0);
+        float limb = exp(-h * h * 55.0);
+        // Kenardan fışkıran çıkıntılar (prominence)
+        float pn = snoise(vec3(dir * 3.0, t * 0.06 + uSeed * 3.1));
+        float loops = ridge(snoise(vec3(vQ * 3.5, t * 0.25 + uSeed)));
+        float prom = smoothstep(0.3, 0.75, pn) * exp(-h * 4.5) * smoothstep(0.0, 0.06, h) * (0.4 + 0.8 * loops);
+        float I = limb * 1.3 + fall * (0.18 + 0.95 * streak * streak) + prom * 1.6;
+        I *= 1.0 - smoothstep(` + (CORONA_EXTENT * 0.6).toFixed(2) + `, ` + (CORONA_EXTENT * 0.98).toFixed(2) + `, r);
+        vec3 col = mix(uColor, vec3(1.0, 0.97, 0.9), 0.3 * limb) * I;
+        gl_FragColor = vec4(col, 1.0);
     }
 `;
