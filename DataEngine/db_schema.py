@@ -196,8 +196,23 @@ def init_db(db_path=None):
     cols = [r[1] for r in conn.execute("PRAGMA table_info(verses)").fetchall()]
     if 'local_overrides' not in cols:
         conn.execute("ALTER TABLE verses ADD COLUMN local_overrides TEXT DEFAULT NULL")
+    # Migration (v1.5.1): yeni arayuz metinleri; kullanicinin cevirisi varsa ezilmez
+    conn.executemany(
+        "INSERT OR IGNORE INTO ui_translations (lang, key, value) VALUES (?, ?, ?)",
+        [(lang, key, value) for key, values in UI_TRANSLATION_SEEDS.items()
+         for lang, value in values.items()])
     conn.commit()
     return conn
+
+
+UI_TRANSLATION_SEEDS = {
+    'auth.mustChangePassword': {
+        'EN-en': 'For security, change the default password (at least 8 characters).',
+        'ES-es': 'Por seguridad, cambie la contraseña predeterminada (al menos 8 caracteres).',
+        'IT-it': 'Per sicurezza, cambia la password predefinita (almeno 8 caratteri).',
+        'RU-ru': 'В целях безопасности смените пароль по умолчанию (не менее 8 символов).',
+    },
+}
 
 
 def get_integrity_report(conn):

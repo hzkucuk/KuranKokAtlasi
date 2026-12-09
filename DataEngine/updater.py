@@ -10,7 +10,7 @@ Akış:
     3. Kullanıcı "Güncelle" derse:
         a) %APPDATA%/SemantikGalaksi/backups/ altına ZIP yedek alınır
         b) MSI temp'e indirilir
-        c) Batch script ile yükleyici başlatılır
+        c) SHA-256 doğrulanır, msiexec doğrudan başlatılır
         d) Uygulama kapanır, MSI yeni sürümü kurar
 """
 
@@ -19,6 +19,7 @@ import re
 import sys
 import json
 import hashlib
+import shutil
 import zipfile
 import datetime
 import subprocess
@@ -242,24 +243,14 @@ def download_and_install(info):
 
     # 3. Dogrula
     if digest.hexdigest() != expected:
-        try:
-            os.remove(msi_path)
-        except OSError:
-            pass
+        shutil.rmtree(tmp, ignore_errors=True)
         raise ValueError('MSI SHA-256 ozeti uyusmuyor, kurulum iptal edildi')
 
-    # 4. Batch script olustur: bekle -> kur -> temizle
-    bat_path = os.path.join(tmp, 'sgx_update.bat')
-    with open(bat_path, 'w', encoding='utf-8') as f:
-        f.write('@echo off\n')
-        f.write('echo SemantikGalaksi guncelleniyor...\n')
-        f.write('timeout /t 3 /nobreak >nul\n')
-        f.write(f'msiexec /i "{msi_path}" /passive /norestart\n')
-        f.write('del "%~f0"\n')
-
-    subprocess.Popen(
-        ['cmd', '/c', bat_path],
-        creationflags=subprocess.CREATE_NEW_CONSOLE
-    )
+    # 4. Yukleyiciyi dogrudan baslat (ara .bat yok: cmd, Turkce karakterli
+    #    profil yollarini OEM kod sayfasinda bozuyordu). Uygulama hemen
+    #    kapanir; msiexec dosyalar serbest kalinca kurulumu surdurur.
+    flags = getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
+    subprocess.Popen(['msiexec', '/i', msi_path, '/passive', '/norestart'],
+                     creationflags=flags, close_fds=True)
 
     return {'backup': backup_path, 'msi': msi_path}

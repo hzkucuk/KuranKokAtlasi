@@ -10,6 +10,8 @@ import base64
 import urllib.parse
 import socket
 import hashlib
+import re
+import unicodedata
 import hmac
 import secrets
 import struct
@@ -276,37 +278,9 @@ def _get_pending_update():
 
 
 class ApiKeyBridge:
-    """pywebview JS-Python köprüsü: API anahtarlarını güvenli dosyada saklar."""
-
-    def get_keys(self):
-        keys = _load_keys()
-        return [{"key": k["key"][:8] + "••••" + k["key"][-4:], "id": k["key"],
-                 "status": k.get("status", "pending")} for k in keys]
-
-    def add_key(self, key):
-        keys = _load_keys()
-        if any(k["key"] == key for k in keys):
-            return False
-        keys.append({"key": key, "status": "pending"})
-        _save_keys(keys)
-        log_crud.info('API key eklendi', key_prefix=_mask_key(key))
-        return True
-
-    def remove_key(self, key):
-        keys = [k for k in _load_keys() if k["key"] != key]
-        _save_keys(keys)
-        log_crud.info('API key silindi', key_prefix=_mask_key(key))
-
-    def update_status(self, key, status):
-        keys = _load_keys()
-        for k in keys:
-            if k["key"] == key:
-                k["status"] = status
-        _save_keys(keys)
-
-    def get_raw_keys(self):
-        """Tam anahtarları döndürür (sadece JS tarafından API çağrısı için)."""
-        return [k["key"] for k in _load_keys()]
+    """pywebview JS-Python koprusu. Anahtar okuyan/yazan yontem yoktur:
+    istemci modunda pencere uzak (duz HTTP) bir sayfa yukler, kopru ona
+    gizli bilgi vermemeli."""
 
     def save_file(self, content, filename):
         """Native OS 'Farkli Kaydet' diyalogu ile dosya indirme"""
@@ -351,6 +325,8 @@ class ApiKeyBridge:
 
     def save_lang_pref(self, code):
         """Secili dil kodunu dosyaya yaz (besmele icin)"""
+        if not isinstance(code, str) or not re.fullmatch(r'[A-Za-z]{2}-[A-Za-z]{2}', code):
+            return
         try:
             pref_path = os.path.join(ROOT_DIR, 'locales', '.last_lang')
             os.makedirs(os.path.dirname(pref_path), exist_ok=True)
@@ -394,8 +370,20 @@ class ApiKeyBridge:
             return {'error': str(e)}
 
 
+_local_ip_cache = {}
+
+
 def get_local_ip():
-    """LAN IP adresini bul"""
+    """LAN IP adresini bul (60 sn onbellekli)"""
+    cached = _local_ip_cache.get('ip')
+    if cached and time.time() - _local_ip_cache.get('t', 0) < 60:
+        return cached
+    ip = _detect_local_ip()
+    _local_ip_cache.update(ip=ip, t=time.time())
+    return ip
+
+
+def _detect_local_ip():
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.connect(("8.8.8.8", 80))
@@ -418,6 +406,33 @@ MAX_HISTORY_ENTRIES = 50
 
 
 DEFAULT_ADMIN_PASSWORD = 'admin123'
+
+
+_LOOPBACK = {'127.0.0.1', '::1', '::ffff:127.0.0.1'}
+
+
+def _is_loopback(addr):
+    return addr in _LOOPBACK
+
+
+def _allowed_hosts():
+    """Host basligi icin kabul edilen adlar (DNS rebinding'e karsi)."""
+    hosts = {'127.0.0.1', 'localhost', '[::1]', SERVER_IP, get_local_ip()}
+    if HOST not in ('0.0.0.0', '::', ''):
+        hosts.add(HOST)
+    hosts.update(h.strip().lower() for h in _config.get('allowed_hosts', []) if isinstance(h, str))
+    return {h.lower() for h in hosts if h}
+
+
+def _host_allowed(host_header):
+    if not host_header:
+        return False
+    host = host_header.strip().lower()
+    if host.startswith('['):
+        host = host[:host.find(']') + 1]
+    else:
+        host = host.rsplit(':', 1)[0]
+    return host in _allowed_hosts()
 
 
 def _must_change_password(user):
@@ -491,24 +506,37 @@ _LOGIN_MAX_FAILS = 5
 _LOGIN_WINDOW = 15 * 60          # 15 dakikada 5 hatali deneme -> 15 dakika bekleme
 _login_fails = {}
 _auth_lock = threading.Lock()
+_login_slots = threading.BoundedSemaphore(4)   # ayni anda en fazla 4 scrypt
+_DUMMY_USER = {'salt': '0' * 32,
+               'password': 'scrypt$16384$8$1$' + '0' * 64}
 
 
 def _login_blocked(ip, username):
     now = time.time()
     with _auth_lock:
-        fails = [t for t in _login_fails.get((ip, username), []) if now - t < _LOGIN_WINDOW]
-        _login_fails[(ip, username)] = fails
-        return len(fails) >= _LOGIN_MAX_FAILS
+        # Suresi gecen kayitlari ve oturumlari temizle (sozluk sinirsiz buyumesin).
+        for key in list(_login_fails):
+            kept = [t for t in _login_fails[key] if now - t < _LOGIN_WINDOW]
+            if kept:
+                _login_fails[key] = kept
+            else:
+                del _login_fails[key]
+        for tok in [t for t, s in list(_sessions.items())
+                    if now - s.get('last_seen', now) > SESSION_TTL]:
+            _sessions.pop(tok, None)
+        per_user = len(_login_fails.get((ip, username.lower()), []))
+        per_ip = sum(len(v) for (i, _), v in _login_fails.items() if i == ip)
+        return per_user >= _LOGIN_MAX_FAILS or per_ip >= _LOGIN_MAX_FAILS * 4
 
 
 def _login_failed(ip, username):
     with _auth_lock:
-        _login_fails.setdefault((ip, username), []).append(time.time())
+        _login_fails.setdefault((ip, username.lower()), []).append(time.time())
 
 
 def _login_succeeded(ip, username):
     with _auth_lock:
-        _login_fails.pop((ip, username), None)
+        _login_fails.pop((ip, username.lower()), None)
 
 
 def _lookup_session(token):
@@ -534,6 +562,7 @@ def _get_session(headers):
 
 
 _SAFE_NAME_CHARS = set('-_. ()')
+_WIN_RESERVED = {'CON', 'PRN', 'AUX', 'NUL'} | {f'COM{i}' for i in range(1, 10)} | {f'LPT{i}' for i in range(1, 10)}
 
 
 def _safe_name(name, ext='.json'):
@@ -541,7 +570,7 @@ def _safe_name(name, ext='.json'):
     Gecerliyse adi, degilse None dondurur."""
     if not isinstance(name, str):
         return None
-    name = name.strip()
+    name = unicodedata.normalize('NFC', name.strip())
     if not name or len(name) > 200 or name.startswith('.'):
         return None
     if '/' in name or '\\' in name or '\x00' in name or '..' in name:
@@ -549,6 +578,8 @@ def _safe_name(name, ext='.json'):
     if ext and not name.lower().endswith(ext):
         return None
     if not all(ch.isalnum() or ch in _SAFE_NAME_CHARS for ch in name):
+        return None
+    if name.split('.')[0].upper() in _WIN_RESERVED:
         return None
     return name
 
@@ -768,6 +799,16 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         super().end_headers()
 
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        if not _host_allowed(self.headers.get('Host', '')):
+            log_system.warning('Gecersiz Host basligi reddedildi', host=self.headers.get('Host', ''),
+                               ip=self.client_address[0])
+            self.send_error(421, 'Misdirected Request')
+            return False
+        return True
+
     def do_OPTIONS(self):
         self.send_response(204)
         self.end_headers()
@@ -926,15 +967,23 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             log_auth.warning('Giris gecici olarak engellendi', user=username, ip=ip)
             self._json_response({'error': 'Çok fazla hatalı deneme. Biraz sonra tekrar deneyin.'}, 429)
             return
-        user = next((u for u in users if u['username'] == username), None)
-        if not user or not _verify_pw(password, user):
+        user = next((u for u in users if u['username'].lower() == username.lower()), None)
+        with _login_slots:
+            ok = _verify_pw(password, user or _DUMMY_USER)  # bilinmeyen kullanicida da ayni sure
+        if not user or not ok:
             _login_failed(ip, username)
             log_auth.warning('Basarisiz giris', user=username, ip=ip,
                              reason='kullanici yok' if not user else 'hatali sifre')
             # Kullanici var mi yok mu disari sizdirilmaz.
             self._json_response({'error': 'Kullanıcı adı ya da şifre hatalı'}, 401)
             return
+        username = user['username']
         _login_succeeded(ip, username)
+        if _must_change_password(user) and not _is_loopback(ip):
+            log_auth.warning('Varsayilan parolayla uzaktan giris reddedildi', user=username, ip=ip)
+            self._json_response({'error': 'Bu hesabın şifresi henüz değiştirilmedi. '
+                                          'İlk girişi sunucu bilgisayarında yapın.'}, 403)
+            return
         if _is_legacy_hash(user):
             user['salt'], user['password'] = _hash_pw(password)
             _save_users(users)
@@ -994,11 +1043,14 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             return
         if role not in ('admin', 'editor', 'viewer'):
             role = 'viewer'
-        if not _safe_name(username, ext=None) or len(username) > 40:
+        if not _safe_name(username, ext=None) or len(username) > 40 or username.endswith('.'):
             self._json_response({'error': 'Kullanıcı adı yalnız harf, rakam, - _ . içerebilir'}, 400)
             return
+        if len(password) < 8:
+            self._json_response({'error': 'Şifre en az 8 karakter olmalı'}, 400)
+            return
         users = _load_users()
-        if any(u['username'] == username for u in users):
+        if any(u['username'].lower() == username.lower() for u in users):
             self._json_response({'error': 'Bu kullanıcı zaten var'}, 409)
             return
         s, h = _hash_pw(password)
@@ -1040,7 +1092,8 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
         _save_users(users)
         for s in _sessions.values():
             if s['username'] == username:
-                s['role'] = role
+                s['real_role'] = role
+                s['role'] = 'viewer' if s.get('must_change') else role
         log_auth.info('Rol degistirildi', user=username, role=role, by=session['username'])
         self._json_response({'ok': True})
 
@@ -1066,6 +1119,9 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
         if not _verify_pw(old_pw, user):
             self._json_response({'error': 'Mevcut şifre hatalı'}, 401)
             return
+        if session.get('must_change') and not _is_loopback(self.client_address[0]):
+            self._json_response({'error': 'Varsayılan şifre yalnız sunucu bilgisayarında değiştirilebilir'}, 403)
+            return
         if len(new_pw) < 8 or new_pw == DEFAULT_ADMIN_PASSWORD:
             self._json_response({'error': 'Yeni şifre en az 8 karakter olmalı ve varsayılan şifre olamaz'}, 400)
             return
@@ -1074,10 +1130,14 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
         user['password'] = h
         user.pop('must_change', None)
         _save_users(users)
-        for sess in _sessions.values():
-            if sess['username'] == user['username'] and sess.get('must_change'):
-                sess['must_change'] = False
-                sess['role'] = sess.get('real_role', user['role'])
+        current = self.headers.get('Authorization', '')[7:]
+        for tok in [t for t, sess in _sessions.items()
+                    if sess['username'] == user['username'] and t != current]:
+            _sessions.pop(tok, None)  # oteki oturumlar kapanir
+        if current in _sessions:
+            _sessions[current]['must_change'] = False
+            _sessions[current]['role'] = user['role']
+            _sessions[current]['real_role'] = user['role']
         log_auth.info('Sifre degistirildi', user=session['username'])
         self._json_response({'ok': True})
 
@@ -1526,6 +1586,9 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
         })
 
     def _server_info(self):
+        if not _get_session(self.headers):
+            self._json_response({'error': 'Yetkisiz'}, 401)
+            return
         self._json_response({
             'ip': get_local_ip(),
             'port': PORT,
@@ -2476,7 +2539,6 @@ if __name__ == '__main__':
                     except Exception:
                         pass
                 _start_update_check(window)
-                _sync_env_key_to_stores(window)
 
             window.events.loaded += on_loaded
             webview.start(debug=False, storage_path=WEBVIEW_DATA_DIR, private_mode=False)

@@ -103,3 +103,37 @@ def test_default_host_is_loopback(app, monkeypatch, tmp_path):
     monkeypatch.delenv('SGX_HOST', raising=False)
     monkeypatch.setattr('sys.argv', ['x'])
     assert app._load_config()['host'] == '127.0.0.1'
+
+
+def test_default_password_refused_from_network(app, server, monkeypatch):
+    from conftest import call
+    monkeypatch.setattr(app, '_is_loopback', lambda addr: False)
+    code, body = call(server, 'POST', '/api/auth/login', {'username': 'admin', 'password': 'admin123'})
+    assert code == 403
+
+
+def test_bad_host_header_rejected(server):
+    import http.client
+    host, port = server.replace('http://', '').split(':')
+    c = http.client.HTTPConnection(host, int(port), timeout=5)
+    c.request('GET', '/api/auth/me', headers={'Host': 'evil.example:8080'})
+    assert c.getresponse().status == 421
+
+
+def test_password_change_revokes_other_sessions(server):
+    from conftest import call, login
+    a = login(server)['token']
+    b = login(server)['token']
+    code, _ = call(server, 'POST', '/api/auth/change-password',
+                   {'oldPassword': 'admin123', 'newPassword': 'yeni-parola-123'}, token=a)
+    assert code == 200
+    assert call(server, 'GET', '/api/auth/me', token=b)[0] == 401
+    me = call(server, 'GET', '/api/auth/me', token=a)[1]
+    assert me['role'] == 'admin' and me['mustChangePassword'] is False
+
+
+def test_windows_reserved_and_nfd_names(app):
+    import unicodedata
+    assert app._safe_name('CON.json') is None and app._safe_name('com1.json') is None
+    nfd = unicodedata.normalize('NFD', 'düzenlenmiş.json')
+    assert app._safe_name(nfd) == unicodedata.normalize('NFC', nfd)
