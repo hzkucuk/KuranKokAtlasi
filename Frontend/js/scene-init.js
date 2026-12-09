@@ -69,6 +69,48 @@ var init = () => {
             }
         `
     });
+    // Işık hızı: radyal hareket bulanıklığı + renk ayrışması + tünel ışığı + parlama (yalnız warp sırasında açık)
+    warpBlurPass = new THREE.ShaderPass({
+        uniforms: {
+            tDiffuse: { value: null },
+            uStrength: { value: 0.0 },
+            uFlash: { value: 0.0 },
+            uTunnel: { value: 0.0 }
+        },
+        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+            uniform sampler2D tDiffuse;
+            uniform float uStrength;
+            uniform float uFlash;
+            uniform float uTunnel;
+            varying vec2 vUv;
+            void main() {
+                vec2 c = vUv - 0.5;
+                float d = length(c);
+                float ca = uStrength * 0.012 * d;
+                vec3 acc = vec3(0.0);
+                float w = 0.0;
+                for (int i = 0; i < 12; i++) {
+                    float f = float(i) / 11.0;
+                    vec2 uv = 0.5 + c * (1.0 - uStrength * 0.35 * f * d);
+                    vec3 col;
+                    col.r = texture2D(tDiffuse, uv + c * ca).r;
+                    col.g = texture2D(tDiffuse, uv).g;
+                    col.b = texture2D(tDiffuse, uv - c * ca).b;
+                    float wi = 1.0 - f * 0.6;
+                    acc += col * wi; w += wi;
+                }
+                vec3 col = acc / w;
+                // Tünel: kenarlarda mavi-beyaz ışık, merkez açık kalır
+                col += vec3(0.35, 0.55, 1.0) * uTunnel * smoothstep(0.2, 0.75, d);
+                // Parlama: merkezden yayılan beyaz
+                col += vec3(0.9, 0.95, 1.0) * uFlash * max(1.3 - d * 1.6, 0.0) * 2.0;
+                gl_FragColor = vec4(col, 1.0);
+            }
+        `
+    });
+    warpBlurPass.enabled = false;
+    composer.addPass(warpBlurPass);
     composer.addPass(acesPass);
     scene.add(new THREE.AmbientLight(0xffffff, 1.4));
     camera.position.set(0, 10000000, 20000000);
@@ -277,6 +319,8 @@ var init = () => {
             '  // Çizgi başlangıcı (baş) daha beyaz ve parlak',
             '  float core = (1.0 - vT) * (1.0 - vT);',
             '  baseCol = mix(baseCol, pureWhite, core * 0.6);',
+            '  // Kuyruk maviye kayar (Doppler), baş beyaz',
+            '  baseCol = mix(baseCol, vec3(0.45, 0.6, 1.0), vT * vT * 0.7);',
             '  a *= (1.0 + core * 0.5);',
             '',
             '  gl_FragColor = vec4(baseCol, a);',

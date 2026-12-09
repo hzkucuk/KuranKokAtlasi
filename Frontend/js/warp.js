@@ -3,7 +3,11 @@ var warpTo = (node) => {
     hideTooltip();
     warpActive = true; warpProgress = 0; warpDrift = false; controls.enabled = false;
     warpStart.copy(camera.position); warpTarget.set(node.x, node.y, node.z);
-    warpEnd.set(node.x + 4000, node.y + 8000, node.z + 12000);
+    // Ayet küresi (r=400) sure güneşinden (r=1500) küçük: kamera orantılı yaklaşır, ikisi de aynı boyda görünür
+    var _isSurahStart = String(node.id).split(':')[1] === '1';
+    var _k = _isSurahStart ? 1 : 0.45;
+    warpEnd.set(node.x + 4000 * _k, node.y + 8000 * _k, node.z + 12000 * _k);
+    warpDriftDir.copy(warpEnd).sub(warpStart).normalize();
     showHUD(node);
     try { localStorage.setItem('sgx_last_node', node.id); } catch(e) {}
 };
@@ -32,6 +36,12 @@ var animate = (now) => {
             warpMesh.material.uniforms.uTime.value += dt * spd * 0.1;
             warpMesh.material.uniforms.uSwirl.value = sp * 0.15;
         }
+        if (warpBlurPass) {
+            warpBlurPass.enabled = perfMode !== 'low' && p < 1 && sp > 0.01;
+            warpBlurPass.uniforms.uStrength.value = sp * 0.7;
+            warpBlurPass.uniforms.uFlash.value = 0;
+            warpBlurPass.uniforms.uTunnel.value = sp * 0.15;
+        }
         if (warpBg) {
             var exitFlash = 0;
             if (p > 0.8 && p < 0.95) {
@@ -43,6 +53,7 @@ var animate = (now) => {
         }
         if (p >= 1) {
             introWarp = false;
+            if (warpBlurPass) warpBlurPass.enabled = false;
             if (warpMesh) {
                 warpMesh.visible = false;
                 warpMesh.material.uniforms.uSpeed.value = 0;
@@ -57,136 +68,97 @@ var animate = (now) => {
         }
     }
     if (warpActive) {
-        // Yavaş birikim → GÜM sonrası anında drift'e geç
-        warpProgress += dt * 0.35;
-        var p = Math.min(warpProgress, 1);
-        var ease = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-
-        // ═══════════════════════════════════════════════════════
-        // GİRİŞ: yavaşşş... GÜM! → anında drift (ters çıkış)
-        // ═══════════════════════════════════════════════════════
-        // Faz 1: YAVAŞ BİRİKİM (0-45%)  ~1.3s — yıldızlar yavaşça uzar
-        // Faz 2: GÜM!          (45-50%)  ~0.15s — ani patlama
-        //        → anında drift'e geç (ters çıkış)
-
-        if (p < 1) {
-            var sp, swirl;
-
-            if (p < 0.45) {
-                // ── YAVAŞ BİRİKİM ──
-                warpPhase = 1;
-                var t = p / 0.45;
-                sp = Math.pow(t, 3) * 0.08;
-                swirl = 0;
-                warpShakeX = 0;
-                warpShakeY = 0;
-
-            } else if (p < 0.50) {
-                // ── GÜM! ──
-                warpPhase = 2;
-                var t = (p - 0.45) / 0.05;
-                sp = 0.08 + Math.pow(t, 0.3) * 0.92;
-                swirl = t * 0.2;
-                warpShakeX = (Math.sin(t * 71.0) * 0.6 + Math.sin(t * 130.0) * 0.4) * (1.0 - t) * 200;
-                warpShakeY = (Math.cos(t * 89.0) * 0.5 + Math.cos(t * 110.0) * 0.4) * (1.0 - t) * 130;
-
-            } else {
-                // ── GÜM tamamlandı — anında drift'e geç ──
-                sp = 1.0; swirl = 0.2;
-                warpShakeX = 0; warpShakeY = 0;
-                // Zorla bitir — p'yi de güncelle ki aynı frame'de drift başlasın
-                warpProgress = 1.0;
-                p = 1.0;
-            }
-
-            warpSpeed = 1 + sp * 350;
-
-            if (warpMesh) {
-                warpMesh.visible = true;
-                warpMesh.material.uniforms.uSpeed.value = warpSpeed;
-                warpMesh.material.uniforms.uTime.value += dt * warpSpeed * 0.1;
-                warpMesh.material.uniforms.uSwirl.value = swirl;
-            }
-            if (warpBg) {
-                warpBg.visible = false;
-            }
-        }
-
-        // FOV — minimal, Star Wars tarzı (kamera açısı neredeyse sabit)
-        if (p < 0.45) {
-            var t = p / 0.45;
-            camera.fov = 65 - t * 3;
+        // ═══════════════════════════════════════════════════════════════
+        // IŞIK HIZI: tek zaman çizelgesi (saniye)
+        //  1 Hazırlık  0.00–0.55  yıldızlar gerilir, kamera hafif geri çekilir
+        //  2 Sıçrama   0.55–0.70  ani hızlanma, FOV tekmesi, parlama, sarsıntı
+        //  3 Tünel     0.70–1.65  tam hız, radyal bulanıklık + mavi tünel ışığı
+        //  4 Çıkış     1.65–1.85  çizgiler geri çekilir, fren parlaması
+        //  5 Yerleşme  1.85–2.50  FOV ve kamera sönümlenerek oturur
+        // ═══════════════════════════════════════════════════════════════
+        warpProgress += dt;
+        var T = warpProgress;
+        var T1 = 0.55, T2 = 0.70, T3 = 1.65, T4 = 1.85, T5 = 2.5;
+        var sm = function (x) { x = Math.min(Math.max(x, 0), 1); return x * x * (3 - 2 * x); };
+        var spd = 0, fov = 65, cp = 0, blur = 0, flash = 0, tunnel = 0, swirl = 0, over = 0, t;
+        warpShakeX = 0; warpShakeY = 0;
+        if (T < T1) {
+            warpPhase = 1;
+            t = T / T1;
+            spd = Math.pow(t, 3) * 0.06;
+            fov = 65 - sm(t) * 7;
+            cp = -0.015 * sm(t);
+            blur = 0.12 * t;
+        } else if (T < T2) {
+            warpPhase = 2;
+            t = (T - T1) / (T2 - T1);
+            spd = 0.06 + Math.pow(t, 0.35) * 0.94;
+            fov = 58 + Math.pow(t, 0.5) * 26;
+            cp = -0.015 + 0.06 * t * t;
+            blur = 0.12 + 0.88 * Math.pow(t, 0.5);
+            flash = Math.sin(t * Math.PI) * 0.9;
+            swirl = 0.2 * t;
+            warpShakeX = (Math.sin(t * 71.0) * 0.6 + Math.sin(t * 130.0) * 0.4) * (1.0 - t) * 260;
+            warpShakeY = (Math.cos(t * 89.0) * 0.5 + Math.cos(t * 110.0) * 0.4) * (1.0 - t) * 170;
+        } else if (T < T3) {
+            warpPhase = 3;
+            t = (T - T2) / (T3 - T2);
+            spd = 1;
+            fov = 84 - 4 * Math.sin(t * Math.PI);
+            cp = 0.045 + 0.925 * sm(t);
+            blur = 1;
+            tunnel = sm(t * 4) * (1 - sm((t - 0.8) * 5)) * 0.35;
+            swirl = 0.2;
+        } else if (T < T4) {
+            warpPhase = 4;
+            t = (T - T3) / (T4 - T3);
+            spd = Math.pow(1 - t, 2.2);
+            fov = 80 - sm(t) * 21;
+            cp = 0.97 + 0.03 * sm(t);
+            blur = 1 - t * 0.9;
+            flash = Math.sin(t * Math.PI) * 0.7;
+            swirl = 0.2 * (1 - t);
         } else {
-            var t = Math.min((p - 0.45) / 0.05, 1);
-            camera.fov = 62 + Math.pow(t, 0.3) * 6;
+            warpPhase = 5;
+            t = Math.min((T - T4) / (T5 - T4), 1);
+            fov = 59 + 6 * (1 - Math.pow(1 - t, 3));
+            cp = 1;
+            over = 0.17 * warpEnd.distanceTo(warpTarget) * Math.sin(t * Math.PI) * Math.pow(1 - t, 1.5);
+            blur = 0.1 * (1 - t);
         }
-        camera.updateProjectionMatrix();
 
-        // Kamera hareketi + sarsıntı
-        camera.position.lerpVectors(warpStart, warpEnd, ease);
+        warpSpeed = 1 + spd * 350;
+        if (warpMesh) {
+            warpMesh.visible = spd > 0.001;
+            warpMesh.material.uniforms.uSpeed.value = warpSpeed;
+            warpMesh.material.uniforms.uTime.value += dt * warpSpeed * 0.1;
+            warpMesh.material.uniforms.uSwirl.value = swirl;
+        }
+        // Yüksek modda bulanıklık/parlama/tünel post-pass'te; düşük modda yalnız sade parlama
+        var fx = warpBlurPass && perfMode !== 'low';
+        if (warpBlurPass) {
+            warpBlurPass.enabled = fx && (blur > 0.001 || flash > 0.001 || tunnel > 0.001);
+            warpBlurPass.uniforms.uStrength.value = blur;
+            warpBlurPass.uniforms.uFlash.value = flash;
+            warpBlurPass.uniforms.uTunnel.value = tunnel;
+        }
+        if (warpBg) {
+            warpBg.visible = !fx && flash > 0.01;
+            warpBg.material.uniforms.uAlpha.value = 0;
+            warpBg.material.uniforms.uFlash.value = flash * 0.6;
+        }
+
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+        camera.position.lerpVectors(warpStart, warpEnd, cp);
+        if (over) camera.position.addScaledVector(warpDriftDir, over);
         camera.position.x += warpShakeX;
         camera.position.y += warpShakeY;
         controls.target.copy(warpTarget);
 
-        if (p >= 1) {
-            warpActive = false;
-            warpDrift = true; warpDriftTime = 0;
-            warpDriftDir.copy(warpEnd).sub(warpStart).normalize();
-            warpPhase = 0; warpShakeX = 0; warpShakeY = 0;
-            if (warpBg) {
-                warpBg.visible = false;
-                warpBg.material.uniforms.uFlash.value = 0;
-                warpBg.material.uniforms.uAlpha.value = 0;
-            }
-        }
-    }
-    // ═══════════════════════════════════════════════════════
-    // ÇIKIŞ: Girişin TAM TERSİ — GÜM! (ani fren) → yavaşşş (çizgiler söner)
-    // ═══════════════════════════════════════════════════════
-    if (warpDrift) {
-        warpDriftTime += dt;
-        var driftDur = 1.8;
-        var dp = Math.min(warpDriftTime / driftDur, 1);
-
-        // Ters streak animasyonu: tam hız → GÜM ters → yavaşşş söner
-        var revSpeed;
-        if (dp < 0.05) {
-            // ── GÜM! TERSİ — ani frenleme: 1.0 → 0.08 ──
-            var t = dp / 0.05;
-            revSpeed = 1.0 - Math.pow(t, 0.3) * 0.92;
-        } else {
-            // ── YAVAŞŞŞ SÖNME — girişin ayna simetrisi ──
-            var t = (dp - 0.05) / 0.95;
-            revSpeed = 0.08 * Math.pow(1.0 - t, 3);
-        }
-
-        // Streak'leri göster (ters animasyon)
-        var exitWarpSpeed = 1 + revSpeed * 350;
-        if (warpMesh) {
-            warpMesh.visible = (revSpeed > 0.001);
-            warpMesh.material.uniforms.uSpeed.value = exitWarpSpeed;
-            warpMesh.material.uniforms.uTime.value += dt * exitWarpSpeed * 0.1;
-            warpMesh.material.uniforms.uSwirl.value = revSpeed * 0.2;
-        }
-
-        // Kamera: hafif overshoot + sönümleme
-        var overshoot = 2000;
-        var drift = overshoot * Math.sin(dp * Math.PI * 0.5) * Math.pow(1 - dp, 2);
-        camera.position.copy(warpEnd).addScaledVector(warpDriftDir, drift);
-        controls.target.copy(warpTarget);
-
-        // FOV: girişin tersi — 68 → yavaşça 65'e yerleşme
-        if (dp < 0.05) {
-            var t = dp / 0.05;
-            camera.fov = 68 - Math.pow(t, 0.3) * 6;
-        } else {
-            var t = (dp - 0.05) / 0.95;
-            camera.fov = 62 + t * 3;
-        }
-        camera.updateProjectionMatrix();
-
-        if (dp >= 1) {
-            warpDrift = false; controls.enabled = true;
+        if (T >= T5) {
+            warpActive = false; warpPhase = 0; controls.enabled = true;
+            warpShakeX = 0; warpShakeY = 0;
             camera.position.copy(warpEnd);
             camera.fov = 65; camera.updateProjectionMatrix();
             if (warpMesh) {
@@ -195,12 +167,14 @@ var animate = (now) => {
                 warpMesh.material.uniforms.uTime.value = 0;
                 warpMesh.material.uniforms.uSwirl.value = 0;
             }
+            if (warpBlurPass) warpBlurPass.enabled = false;
+            if (warpBg) { warpBg.visible = false; warpBg.material.uniforms.uFlash.value = 0; }
         }
     }
     if (controls) controls.update();
 
     var elapsed = now * 0.001;
-    if (!warpActive) {
+    {
         // Surah kürelerini döndür + shader time güncelle
         surahGroups.forEach((g, i) => {
             g.children.forEach(child => {
@@ -213,6 +187,7 @@ var animate = (now) => {
             });
         });
 
+        if (selCorona && selCorona.visible) selCorona.material.uniforms.time.value = elapsed;
         // Ayet shader time güncelle
         if (ayahMesh && ayahMesh.material.uniforms && ayahMesh.material.uniforms.time) {
             ayahMesh.material.uniforms.time.value = elapsed;
@@ -248,7 +223,7 @@ var animate = (now) => {
 
         var camP = camera.position;
         _labelFrame = (_labelFrame + 1) % 4;
-        if (perfMode !== 'low' || _labelFrame === 0) {
+        if (!warpActive && (perfMode !== 'low' || _labelFrame === 0)) {
             var _proj = new THREE.Vector3();
             var _shown = [];
             var _minSep = 55;

@@ -422,7 +422,8 @@ var processData = (data) => {
     lineSegments.renderOrder = 1; scene.add(lineSegments);
 
     // Ayet küreleri (surah rengine göre renk + GLSL animasyon)
-    var ayahGeo = new THREE.SphereGeometry(400, 12, 10);
+    // Yüksek kalitede yakından köşeli görünmesin diye daha çok dilim; düşük modda hafif geometri
+    var ayahGeo = perfMode === 'low' ? new THREE.SphereGeometry(400, 12, 10) : new THREE.SphereGeometry(400, 32, 24);
     var ayahMat = new THREE.ShaderMaterial({
         uniforms: { time: { value: 0.0 }, uFlagType: { value: _getLangFlagType() } },
         vertexShader: ayahSunVS,
@@ -441,6 +442,25 @@ var processData = (data) => {
     });
     ayahMesh.instanceColor.needsUpdate = true;
     scene.add(ayahMesh);
+
+    // Seçili ayetin koronası (tek mesh, seçime taşınır; sure güneşlerininkiyle aynı shader)
+    if (selCorona) scene.remove(selCorona);
+    selCorona = new THREE.Mesh(
+        new THREE.PlaneGeometry(CORONA_EXTENT * 2, CORONA_EXTENT * 2),
+        new THREE.ShaderMaterial({
+            uniforms: { time: { value: 0.0 }, uColor: { value: new THREE.Color(0xffffff) }, uSeed: { value: 0.0 }, uRadius: { value: 400 } },
+            vertexShader: coronaVS,
+            fragmentShader: coronaFS,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        })
+    );
+    selCorona.frustumCulled = false;
+    selCorona.raycast = function () {};
+    selCorona.renderOrder = 3;
+    selCorona.visible = false;
+    scene.add(selCorona);
     ayahNodes.forEach(a => {
         var ap = a.id.split(':');
         // Hafif etiket yuvasi: sprite/doku yalnizca gorunur olunca olusturulur (bkz. syncVerseLabels)
@@ -497,3 +517,15 @@ document.addEventListener('languageChanged', function () {
         });
     });
 });
+
+// Seçilen ayetin çevresine korona yerleştir (sure başları kendi koronasını taşır)
+var placeSelCorona = (n) => {
+    if (!selCorona) return;
+    var parts = n && n.id ? n.id.split(':') : null;
+    var isAyah = !!parts && parts[1] !== '1';
+    selCorona.visible = isAyah && perfMode !== 'low';
+    if (!isAyah) return;
+    selCorona.position.set(n.x, n.y, n.z);
+    selCorona.material.uniforms.uColor.value.set(parts[0] === '1' ? 0xff0000 : getRootCSSColor(parts[0]));
+    selCorona.material.uniforms.uSeed.value = (parseInt(parts[0]) * 13 + parseInt(parts[1])) * 0.731;
+};

@@ -6,6 +6,8 @@ var updateHighlightLines = (n) => {
     if (!n) return;
     highlightLines = [];
     var nodeIdx = nodes.findIndex(nd => nd.id === n.id);
+    var _focusPos = new THREE.Vector3(n.x, n.y, n.z);
+    var _focusR = String(n.id).split(':')[1] === '1' ? 1500 : 400;   // sure güneşi / ayet küresi yarıçapı
     (n.roots || []).forEach(root => {
         var ids = rootMap.get(root);
         if (!ids) return;
@@ -24,7 +26,9 @@ var updateHighlightLines = (n) => {
                     uniforms: {
                         uColor: { value: color },
                         uTime: { value: 0 },
-                        uOpacity: { value: 0.9 }
+                        uOpacity: { value: 0.9 },
+                        uFocus: { value: _focusPos },
+                        uFocusR: { value: _focusR }
                     },
                     vertexShader: neonBeamVS,
                     fragmentShader: neonBeamFS,
@@ -43,7 +47,9 @@ var updateHighlightLines = (n) => {
                     uniforms: {
                         uColor: { value: color },
                         uTime: { value: 0 },
-                        uOpacity: { value: 0.12 }
+                        uOpacity: { value: 0.12 },
+                        uFocus: { value: _focusPos },
+                        uFocusR: { value: _focusR }
                     },
                     vertexShader: neonBeamVS,
                     fragmentShader: neonBeamFS,
@@ -73,6 +79,7 @@ var showHUD = (n) => {
     var hudSurahBtn = document.getElementById('hud-surah-btn');
     if (hudSurahBtn) hudSurahBtn.textContent = '📖';
     updateHighlightLines(n);
+    placeSelCorona(n);
 
     // Panel + backdrop aç
     var panel = document.getElementById('hud-panel');

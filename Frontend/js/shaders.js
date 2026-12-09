@@ -163,12 +163,16 @@ var neonBeamVS = `
     varying vec3 vNormal;
     varying vec3 vViewDir;
     varying vec2 vUv;
+    varying vec3 vWorld;
+    varying vec3 vMV;
     #include <common>
     #include <logdepthbuf_pars_vertex>
     void main() {
         vNormal = normalize(normalMatrix * normal);
         vUv = uv;
+        vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vMV = mv.xyz;
         vViewDir = normalize(-mv.xyz);
         gl_Position = projectionMatrix * mv;
         #include <logdepthbuf_vertex>
@@ -178,9 +182,13 @@ var neonBeamFS = `
     uniform vec3 uColor;
     uniform float uTime;
     uniform float uOpacity;
+    uniform vec3 uFocus;
+    uniform float uFocusR;
     varying vec3 vNormal;
     varying vec3 vViewDir;
     varying vec2 vUv;
+    varying vec3 vWorld;
+    varying vec3 vMV;
     #include <logdepthbuf_pars_fragment>
     void main() {
         #include <logdepthbuf_fragment>
@@ -196,8 +204,13 @@ var neonBeamFS = `
         vec3 col = uColor * intensity * 1.5;
         // Parlak çekirdek beyazlaşma
         col = mix(col, vec3(1.0), core * core * 0.3);
-        float alpha = intensity * uOpacity;
-        gl_FragColor = vec4(col, alpha);
+        // Işınların seçili kürede üst üste binip ekranı beyaza boğmaması için:
+        // kürenin çevresinde ve kameranın dibinde sönerler
+        float fd = length(vWorld - uFocus);
+        float focusFade = mix(0.12, 1.0, smoothstep(uFocusR, uFocusR * 4.0, fd));
+        float camFade = smoothstep(uFocusR * 0.5, uFocusR * 5.0, length(vMV));
+        float alpha = intensity * uOpacity * focusFade * camFade;
+        gl_FragColor = vec4(col * focusFade * camFade, alpha);
     }
 `;
 
