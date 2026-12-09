@@ -6,7 +6,7 @@ REM ── Versiyon oku (tek kaynak: VERSION dosyası) ────────�
 set /p APP_VER=<VERSION
 
 echo ╔══════════════════════════════════════════════════════════╗
-echo ║     SemantikGalaksi — MSI Installer Build Script        ║
+echo ║     KuranKokAtlasi — MSI Installer Build Script         ║
 echo ║     Sürüm: %APP_VER%                                       ║
 echo ╚══════════════════════════════════════════════════════════╝
 echo.
@@ -71,7 +71,7 @@ if errorlevel 1 (
     exit /b 1
 )
 for /f "delims=" %%f in ('dir /b /s dist\*.msi 2^>nul') do (
-    move "%%f" "dist\SemantikGalaksi-%APP_VER%-server-win64.msi" >nul 2>&1
+    move "%%f" "dist\KuranKokAtlasi-%APP_VER%-server-win64.msi" >nul 2>&1
 )
 echo       Server MSI tamam.
 echo.
@@ -86,7 +86,7 @@ if errorlevel 1 (
     exit /b 1
 )
 for /f "delims=" %%f in ('dir /b /s dist\*.msi 2^>nul ^| findstr /v server') do (
-    move "%%f" "dist\SemantikGalaksi-%APP_VER%-client-win64.msi" >nul 2>&1
+    move "%%f" "dist\KuranKokAtlasi-%APP_VER%-client-win64.msi" >nul 2>&1
 )
 echo       Client MSI tamam.
 echo.

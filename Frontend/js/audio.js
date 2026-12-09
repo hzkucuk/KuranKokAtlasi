@@ -1,4 +1,4 @@
-/** SemantikGalaksi — Ses Sistemi */
+/** Kur'an-ı Kerim Kök Atlası — Ses Sistemi */
 
 var stopAudio = () => { if (currentAudio) { currentAudio.pause(); currentAudio.currentTime = 0; currentAudio = null; } };
 var playAudio = (url) => { if (currentAudio) stopAudio(); currentAudio = new Audio(url); currentAudio.play().catch(e => {}); };

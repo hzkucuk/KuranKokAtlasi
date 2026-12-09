@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SemantikGalaksi — JSON'dan SQLite'a Migrasyon Scripti
+"""Kur'an-ı Kerim Kök Atlası — JSON'dan SQLite'a Migrasyon Scripti
 
 Kaynak dosyalar:
     Frontend/quran_data.json   — 6236 ayet node (id, text, roots[], ...)
@@ -37,7 +37,7 @@ def migrate(db_path=None):
     base = _base_dir()
 
     print("=" * 60)
-    print("  SemantikGalaksi — JSON -> SQLite Migrasyon")
+    print("  Kur'an-ı Kerim Kök Atlası — JSON -> SQLite Migrasyon")
     print("=" * 60)
     print(f"  Hedef: {target}")
     print()

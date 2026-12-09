@@ -74,12 +74,10 @@ def _get_base_dir():
 
 def _get_user_data_dir():
     """Kullanıcı verilerinin (notes, datasets, keys, config) saklanacağı yazılabilir dizin.
-    Frozen modda %APPDATA%/SemantikGalaksi kullanılır — MSI kaldırılsa bile veriler korunur."""
+    Frozen modda %APPDATA%/KuranKokAtlasi kullanılır — MSI kaldırılsa bile veriler korunur."""
     if getattr(sys, 'frozen', False):
-        appdata = os.environ.get('APPDATA', os.path.expanduser('~'))
-        ud = os.path.join(appdata, 'SemantikGalaksi')
-        os.makedirs(ud, exist_ok=True)
-        return ud
+        import app_paths
+        return app_paths.appdata_dir()
     return os.path.dirname(os.path.abspath(__file__))
 
 
@@ -96,8 +94,8 @@ CONFIG_FILE = os.path.join(USER_DATA_DIR, 'config.json')
 
 
 def _migrate_old_data():
-    """Eski kurulum dizinindeki (C:\\SemantikGalaksi) kullanıcı verilerini
-    %APPDATA%/SemantikGalaksi altına taşır. Sadece frozen modda ve
+    """Eski kurulum dizinindeki (ör. C:\\SemantikGalaksi) kullanıcı verilerini
+    kullanıcı veri klasörüne taşır. Sadece frozen modda ve
     hedefte dosya yoksa kopyalar — mevcut veriyi ezmez."""
     if not getattr(sys, 'frozen', False):
         return
@@ -2573,7 +2571,7 @@ if __name__ == '__main__':
         try:
             api_bridge = ApiKeyBridge()
             window = webview.create_window(
-                title="Kur'an-ı Kerim Kelime Kök Uzayı (Terminal)",
+                title="Kur'an-ı Kerim Kök Atlası (Terminal)",
                 url=_target_url,
                 maximized=True,
                 background_color='#000000',
@@ -2636,7 +2634,7 @@ if __name__ == '__main__':
         try:
             api_bridge = ApiKeyBridge()
             window = webview.create_window(
-                title="Kur'an-ı Kerim Kelime Kök Uzayı",
+                title="Kur'an-ı Kerim Kök Atlası",
                 url=f'http://127.0.0.1:{PORT}/index.html',
                 maximized=True,
                 background_color='#000000',

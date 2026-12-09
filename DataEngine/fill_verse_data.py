@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SemantikGalaksi -- Kapsamli Veri Doldurucu
+"""Kur'an-ı Kerim Kök Atlası -- Kapsamli Veri Doldurucu
 
 Sueleymaniye Vakfi Meali sitesinden eksik alanlari doldurur:
   - ayet   (Arapca metin)

@@ -1,4 +1,4 @@
-﻿/** SemantikGalaksi — Paylaşılan Durum Değişkenleri */
+﻿/** Kur'an-ı Kerim Kök Atlası — Paylaşılan Durum Değişkenleri */
 
 // Uygulama versiyonu (tek kaynak: VERSION dosyası → build sırasında buraya yansır)
 APP_VERSION = '1.5.1';

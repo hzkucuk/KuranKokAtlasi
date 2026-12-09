@@ -63,7 +63,7 @@ jobs:
         run: |
           $msi = Get-ChildItem -Path dist -Filter "*.msi" -Recurse | Select-Object -First 1
           if (-not $msi) { Write-Error "Server MSI bulunamadi!"; exit 1 }
-          $newName = "SemantikGalaksi-${{ steps.version.outputs.VERSION }}-server-win64.msi"
+          $newName = "KuranKokAtlasi-${{ steps.version.outputs.VERSION }}-server-win64.msi"
           Move-Item $msi.FullName "dist\$newName" -Force
           Write-Host "Server MSI: $newName"
 
@@ -82,7 +82,7 @@ jobs:
         run: |
           $msi = Get-ChildItem -Path dist -Filter "*.msi" -Recurse | Where-Object { $_.Name -notlike "*server*" } | Select-Object -First 1
           if (-not $msi) { Write-Error "Client MSI bulunamadi!"; exit 1 }
-          $newName = "SemantikGalaksi-${{ steps.version.outputs.VERSION }}-client-win64.msi"
+          $newName = "KuranKokAtlasi-${{ steps.version.outputs.VERSION }}-client-win64.msi"
           Move-Item $msi.FullName "dist\$newName" -Force
           Write-Host "Client MSI: $newName"
 
@@ -113,9 +113,9 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "${{ github.ref_name }} — SemantikGalaksi"
+          name: "${{ github.ref_name }} — Kur'an-ı Kerim Kök Atlası"
           body: |
-            ## 🕋 SemantikGalaksi ${{ github.ref_name }}
+            ## 🕋 Kur'an-ı Kerim Kök Atlası ${{ github.ref_name }}
 
             ### 📦 Kurulum
             | Paket | Boyut | Açıklama |

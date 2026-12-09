@@ -1,4 +1,4 @@
-/** SemantikGalaksi — GLSL Shader Kodları */
+/** Kur'an-ı Kerim Kök Atlası — GLSL Shader Kodları */
 
 // --- GLSL Noise Kütüphanesi (güneş yüzeyi için) ---
 var noiseShaderCode = `

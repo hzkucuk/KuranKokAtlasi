@@ -1,4 +1,4 @@
-/** SemantikGalaksi — Arapça Metin Kök Vurgulama */
+/** Kur'an-ı Kerim Kök Atlası — Arapça Metin Kök Vurgulama */
 
 var highlightArabicText = (text, roots) => {
     if (!roots || roots.length === 0) return esc(text);

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SemantikGalaksi -- AI-Powered Self-Healing Parser
+"""Kur'an-ı Kerim Kök Atlası -- AI-Powered Self-Healing Parser
 
 Claude API kullanarak site yapisi degistiginde:
 1. Sayfadan veriyi JSON olarak cikarir (ayet, meal, dipnot, tefsir)
@@ -34,7 +34,8 @@ _DIR = os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, 'frozen'
 _BUNDLED_SITE_CONFIG = os.path.join(_DIR, 'site_config.json')
 if getattr(sys, 'frozen', False):
     # Kurulum klasoru (Program Files) salt okunur: guncel kopya kullanici klasorunde tutulur.
-    _USER_DIR = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'SemantikGalaksi')
+    import app_paths
+    _USER_DIR = app_paths.appdata_dir()
 else:
     _USER_DIR = _DIR
 SITE_CONFIG_PATH = os.path.join(_USER_DIR, 'site_config.json')

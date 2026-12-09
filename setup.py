@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-SemantikGalaksi — MSI Installer Build Script
-=============================================
+Kur'an-ı Kerim Kök Atlası — MSI Installer Build Script
+===============================================
 Kullanım:
     python setup.py bdist_msi
 
@@ -129,6 +129,7 @@ build_exe_options = {
     "includes": [
         "webview",
         "updater",
+        "app_paths",
         "sync_check",
         "ai_parser",
         "importlib.util",
@@ -151,11 +152,11 @@ shortcut_table = [
     (
         "DesktopShortcut",           # Shortcut ID
         "DesktopFolder",             # Directory
-        "SemantikGalaksi",           # Name
+        "Kur'an-ı Kerim Kök Atlası",  # Name
         "TARGETDIR",                 # Component
-        "[TARGETDIR]SemantikGalaksi.exe",  # Target
+        "[TARGETDIR]KuranKokAtlasi.exe",  # Target
         None,                        # Arguments
-        "Kur'an-ı Kerim Kelime Kök Uzayı — 3D Görselleştirme",  # Description
+        "Kur'an-ı Kerim Kök Atlası — 3D Görselleştirme",  # Description
         None,                        # Hotkey
         None,                        # Icon
         None,                        # IconIndex
@@ -165,11 +166,11 @@ shortcut_table = [
     (
         "StartMenuShortcut",
         "StartMenuFolder",
-        "SemantikGalaksi",
+        "Kur'an-ı Kerim Kök Atlası",
         "TARGETDIR",
-        "[TARGETDIR]SemantikGalaksi.exe",
+        "[TARGETDIR]KuranKokAtlasi.exe",
         None,
-        "Kur'an-ı Kerim Kelime Kök Uzayı — 3D Görselleştirme",
+        "Kur'an-ı Kerim Kök Atlası — 3D Görselleştirme",
         None,
         None,
         None,
@@ -203,11 +204,11 @@ bdist_msi_options = {
     "upgrade_code": _upgrade_code,
     "install_icon": os.path.join(ROOT_DIR, "app_icon.ico"),
     "all_users": True,
-    "initial_target_dir": r"C:\SemantikGalaksi",
+    "initial_target_dir": r"C:\KuranKokAtlasi",
     "summary_data": {
-        "author": "SemantikGalaksi",
-        "comments": f"Kur'an-ı Kerim Kelime Kök Uzayı — {_mode_label} Kurulumu",
-        "keywords": "Kuran, Quran, 3D, semantik, kök analizi",
+        "author": "KuranKokAtlasi",
+        "comments": f"Kur'an-ı Kerim Kök Atlası — {_mode_label} Kurulumu",
+        "keywords": "Kuran, Quran, 3D, kök analizi, kök atlası",
     },
 }
 
@@ -216,8 +217,8 @@ executables = [
     Executable(
         script=os.path.join("DataEngine", "desktop_app.py"),
         base="gui",                                 # Konsol penceresi gösterme
-        target_name="SemantikGalaksi.exe",
-        shortcut_name="SemantikGalaksi",
+        target_name="KuranKokAtlasi.exe",
+        shortcut_name="Kur'an-ı Kerim Kök Atlası",
         shortcut_dir="StartMenuFolder",
         icon=os.path.join(ROOT_DIR, "app_icon.ico"),
     ),
@@ -225,15 +226,15 @@ executables = [
 
 # ── Setup ─────────────────────────────────────────────────────────────
 setup(
-    name="SemantikGalaksi",
+    name="KuranKokAtlasi",
     version=APP_VERSION,
-    description="Kur'an-ı Kerim Kelime Kök Uzayı — 3D Görselleştirme",
+    description="Kur'an-ı Kerim Kök Atlası — 3D Görselleştirme",
     long_description=(
         "Kur'an-ı Kerim surelerini ve ayetlerini 3D uzay görselleştirmesi ile keşfedin. "
-        "Semantik kök bağlantıları, gerçek Samanyolu yıldız haritası, çok kullanıcılı, "
+        "Kök bağlantıları, gerçek Samanyolu yıldız haritası, çok kullanıcılı, "
         "masaüstü + web destekli."
     ),
-    author="SemantikGalaksi",
+    author="KuranKokAtlasi",
     options={
         "build_exe": build_exe_options,
         "bdist_msi": bdist_msi_options,

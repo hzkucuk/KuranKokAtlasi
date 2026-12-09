@@ -1,4 +1,4 @@
-/** SemantikGalaksi — Web Modu Veri Okuyucu (onceden uretilmis JSON dosyalari: data/*.json) */
+/** Kur'an-ı Kerim Kök Atlası — Web Modu Veri Okuyucu (onceden uretilmis JSON dosyalari: data/*.json) */
 
 var WebDB = {
     _db: null,

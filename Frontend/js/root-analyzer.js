@@ -1,4 +1,4 @@
-/** SemantikGalaksi — Kök Analiz Motoru
+/** Kur'an-ı Kerim Kök Atlası — Kök Analiz Motoru
  *  Kur'an kelime köklerinin frekans, co-occurrence, ağ ve kümeleme analizleri.
  *  Bağımlılıklar: state.js (nodes, rootMap, rootDictionary), constants.js (surahNamesTR)
  */

@@ -7,19 +7,19 @@
   <img src="https://img.shields.io/badge/S%C3%BCr%C3%BCm-1.5.1-34d399?style=for-the-badge" alt="Sürüm">
   <img src="https://img.shields.io/badge/Lisans-MIT-34d399?style=for-the-badge" alt="Lisans">
   <br>
-  <a href="https://github.com/hzkucuk/SemantikGalaksi/actions/workflows/release.yml">
-    <img src="https://github.com/hzkucuk/SemantikGalaksi/actions/workflows/release.yml/badge.svg" alt="MSI Release">
+  <a href="https://github.com/hzkucuk/KuranKokAtlasi/actions/workflows/release.yml">
+    <img src="https://github.com/hzkucuk/KuranKokAtlasi/actions/workflows/release.yml/badge.svg" alt="MSI Release">
   </a>
-  <a href="https://github.com/hzkucuk/SemantikGalaksi/releases/latest">
-    <img src="https://img.shields.io/github/v/release/hzkucuk/SemantikGalaksi?style=flat-square&label=Son%20Sürüm&color=34d399" alt="Latest Release">
+  <a href="https://github.com/hzkucuk/KuranKokAtlasi/releases/latest">
+    <img src="https://img.shields.io/github/v/release/hzkucuk/KuranKokAtlasi?style=flat-square&label=Son%20Sürüm&color=34d399" alt="Latest Release">
   </a>
 </p>
 
-<h1 align="center">🕋 Kur'an-ı Kerim Kelime Kök Uzayı</h1>
+<h1 align="center">🕋 Kur'an-ı Kerim Kök Atlası</h1>
 
 <p align="center">
   <strong>Kur'an-ı Kerim surelerini ve ayetlerini 3D uzay görselleştirmesi ile keşfedin.</strong><br>
-  Semantik kök bağlantıları · Gerçek Samanyolu yıldız haritası · Çok kullanıcılı · Masaüstü + Web
+  Kök bağlantıları · Gerçek Samanyolu yıldız haritası · Çok kullanıcılı · Masaüstü + Web
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@
 
 ## 📖 Nedir?
 
-**Kur'an-ı Kerim Kelime Kök Uzayı**, Kur'an-ı Kerim'deki her ayetin her kelimesini **Arapça kök** bazında analiz eder, aynı kökü paylaşan ayetleri tespit eder ve bu semantik bağlantılardan interaktif bir **3D uzay haritası** oluşturur.
+**Kur'an-ı Kerim Kök Atlası**, Kur'an-ı Kerim'deki her ayetin her kelimesini **Arapça kök** bazında analiz eder, aynı kökü paylaşan ayetleri tespit eder ve bu kök bağlantılarından interaktif bir **3D uzay haritası** oluşturur.
 
 ### Nasıl Çalışır?
 
@@ -60,7 +60,7 @@
 3. **Uzay haritası** — 114 sure birer **gezegen**, her ayet birer **uydu** olarak 3D uzayda konumlandırılır; ortak kökleri paylaşan ayetler arasında **neon ışık yolları** çizilir
 4. **Navigasyon** — Kullanıcı bu haritada bir uzay gemisi gibi gezinir: bir surenin gezegenine tıklayarak ayetlerini görür, kök bağlantılarını takip ederek Kur'an'ın farklı surelerindeki anlam ilişkilerini keşfeder
 
-Sonuç olarak Kur'an-ı Kerim'in **tüm semantik ağı** uzayda bir yıldız haritası gibi gözler önüne serilir — hangi kavramlar hangi surelerde tekrarlanıyor, hangi kökler Kur'an genelinde birbirine bağlı, tek bakışta görülür hale gelir.
+Sonuç olarak Kur'an-ı Kerim'in **tüm kök ağı** uzayda bir yıldız haritası gibi gözler önüne serilir — hangi kavramlar hangi surelerde tekrarlanıyor, hangi kökler Kur'an genelinde birbirine bağlı, tek bakışta görülür hale gelir.
 
 Uygulama, **uzay gemisi kokpiti** estetiğiyle tasarlanmış olup arka planda J2000 astronomik verilerine dayanan gerçekçi bir Samanyolu yıldız haritası yer alır.
 
@@ -128,7 +128,7 @@ Uygulama, **uzay gemisi kokpiti** estetiğiyle tasarlanmış olup arka planda J2
 
 ### 🤖 Yapay Zekâ Analizi
 - **Google Gemini 2.5 Flash** entegrasyonu
-- Seçilen ayetin semantik, morfolojik ve tematik AI analizi
+- Seçilen ayetin kök/anlam, morfolojik ve tematik AI analizi
 - Uygulama içi API anahtar yönetimi (güvenli Base64 depolama)
 
 ### 📝 İki Sekmeli JSON Editör
@@ -192,7 +192,7 @@ Uygulama, **uzay gemisi kokpiti** estetiğiyle tasarlanmış olup arka planda J2
 - **Co-occurrence Matrisi**: En sık 20 kökün birlikte geçme ısı haritası
 - **Sure-Kök Yoğunluk Haritası**: 114 sure × top 20 kök yoğunluk ısı haritası
 - **Ağ Metrikleri**: Derece dağılımı, merkezi ayetler (hub), kök köprü gücü (sure yayılımı)
-- **Kök Ailesi Kümeleme**: Co-occurrence tabanlı semantik kök grupları
+- **Kök Ailesi Kümeleme**: Co-occurrence tabanlı kök grupları
 - **HUD Analiz Sekmesi**: Her ayet için kök rank, yüzdelik dilim, çapraz sure özeti
 - **Canvas 2D Grafikler**: Bar chart, heatmap, ağ grafiği, kümeleme diyagramı
 - **Dışa Aktarım**: JSON + CSV formatında tam analiz raporu
@@ -212,12 +212,12 @@ Uygulama, **uzay gemisi kokpiti** estetiğiyle tasarlanmış olup arka planda J2
 ### 🔄 Otomatik Güncelleme (v0.34.4)
 - Uygulama açılışta **GitHub Release API** üzerinden yeni sürüm kontrolü yapar
 - Yeşil toast bildirimi ile kullanıcıya yeni sürüm sunulur (“Güncelle” / “Kapat”)
-- Güncelleme öncesi tüm kullanıcı verileri (notlar, config, datasets, DB) **`%APPDATA%/SemantikGalaksi/backups/`** altında **ZIP olarak yedeklenir**
+- Güncelleme öncesi tüm kullanıcı verileri (notlar, config, datasets, DB) **`%APPDATA%/KuranKokAtlasi/backups/`** altında **ZIP olarak yedeklenir**
 - MSI sessiz kurulum (`msiexec /passive /norestart`)
 - Maksimum 5 yedek tutulur, eski yedekler otomatik silinir
 
 ### 🛡️ Kullanıcı Verileri Koruması (v0.36.1)
-- Notlar, veri setleri, API anahtarları ve config **`%APPDATA%/SemantikGalaksi`** altında saklanır
+- Notlar, veri setleri, API anahtarları ve config **`%APPDATA%/KuranKokAtlasi`** altında saklanır (eski `%APPDATA%/SemantikGalaksi` klasörü varsa ilk açılışta yeni adına otomatik taşınır)
 - MSI kaldırılsa, yeniden kurulsa veya sürüm değişse bile **kullanıcı verileri korunur**
 - İlk çalıştırmada eski kurulum dizinindeki veriler otomatik olarak yeni konuma **migrate** edilir
 - Mevcut veri varsa ezilmez — güvenli kopyalama
@@ -345,7 +345,7 @@ Uygulama, **uzay gemisi kokpiti** estetiğiyle tasarlanmış olup arka planda J2
 ## 📁 Proje Yapısı
 
 ```
-SemantikGalaksi/
+KuranKokAtlasi/
 ├── DataEngine/
 │   ├── desktop_app.py            # Ana uygulama (sunucu + masaüstü)
 │   ├── db_schema.py              # SQLite şema tanımları (7 tablo, 5 trigger)
@@ -381,8 +381,6 @@ SemantikGalaksi/
 ├── app_icon.ico                  # Uygulama ikonu (ay-yıldız, 6 boyut)
 ├── setup.py                      # cx_Freeze MSI build tanımı
 ├── build_msi.bat                 # MSI build script'i (server + client)
-├── SemantikGalaksi.spec          # PyInstaller build tanımı
-├── build_exe.bat                 # EXE build script'i
 ├── VERSION                       # Tek kaynak sürüm dosyası
 ├── README.md                     # Bu dosya
 ├── INSTALL.md                    # Detaylı kurulum kılavuzu
@@ -407,8 +405,8 @@ SemantikGalaksi/
 
 ```bash
 # 1. Repoyu klonlayın
-git clone <REPO_URL> SemantikGalaksi
-cd SemantikGalaksi
+git clone <REPO_URL> KuranKokAtlasi
+cd KuranKokAtlasi
 
 # 2. Sanal ortam oluşturun
 python -m venv venv
@@ -438,21 +436,6 @@ Varsayılan giriş:  admin / admin123
 
 ---
 
-## 📦 EXE Olarak Dağıtım
-
-Python kurulu olmayan bilgisayarlarda çalıştırmak için:
-
-```bash
-# Proje kök dizininde
-build_exe.bat
-```
-
-Çıktı: `dist\SemantikGalaksi\SemantikGalaksi.exe`
-
-`dist\SemantikGalaksi` klasörünü ZIP'leyip dağıtın. Hedef makinede sadece EXE'yi çalıştırın.
-
----
-
 ## 📦 MSI Installer Paketi
 
 Profesyonel Windows kurulum paketi (MSI) oluşturmak için:
@@ -460,6 +443,9 @@ Profesyonel Windows kurulum paketi (MSI) oluşturmak için:
 ```bash
 # Proje kök dizininde
 build_msi.bat
+
+# veya doğrudan (tek MSI)
+python setup.py bdist_msi
 ```
 
 Script otomatik olarak:
@@ -471,8 +457,8 @@ Script otomatik olarak:
 6. ✅ **Client MSI** oluşturur (JSON veriler hariç — sunucudan alınır)
 
 Çıktı:
-- `dist/SemantikGalaksi-X.Y.Z-server-win64.msi`
-- `dist/SemantikGalaksi-X.Y.Z-client-win64.msi`
+- `dist/KuranKokAtlasi-X.Y.Z-server-win64.msi`
+- `dist/KuranKokAtlasi-X.Y.Z-client-win64.msi`
 
 ### MSI Paketi İçeriği
 
@@ -504,7 +490,7 @@ git push origin v0.25.0
 # → GitHub Actions tetiklenir → Release + MSI otomatik oluşur
 ```
 
-> 📥 **Son sürümü indir:** [GitHub Releases](https://github.com/hzkucuk/SemantikGalaksi/releases/latest)
+> 📥 **Son sürümü indir:** [GitHub Releases](https://github.com/hzkucuk/KuranKokAtlasi/releases/latest)
 
 ---
 
@@ -646,7 +632,6 @@ Tüm endpoint'ler `Authorization: Bearer <token>` header'ı gerektirir (login ha
 | **SQLite 3** | Tek kaynak veritabanı (6236 ayet, 1651 kök, FK kısıtlamaları, WAL modu, otomatik audit trail) |
 | **pywebview** | Native masaüstü penceresi (WebView2) |
 | **cx_Freeze** | MSI paketleme (server + client) |
-| **PyInstaller** | EXE paketleme |
 | **hashlib** (SHA-256) | Şifre karma + salt |
 | **Google Gemini** | AI metin analizi |
 
@@ -658,7 +643,7 @@ beautifulsoup4>=4.11.0  # HTML/XML ayrıştırma
 python-dotenv>=1.0.0    # .env dosya desteği
 aiohttp>=3.8.0          # Asenkron HTTP
 pywebview>=5.0          # Masaüstü pencere
-pyinstaller>=6.0        # EXE paketleme (opsiyonel)
+cx_Freeze>=7.0         # MSI paketleme
 ```
 
 ---
@@ -869,6 +854,7 @@ Tam sürüm geçmişi için bkz. [CHANGELOG.md](CHANGELOG.md)
 - `CancellationToken` varsa tüm alt çağrılara iletin
 - Log'larda şifre/token/PII maskelenmeli
 - Her değişiklik sonrası `CHANGELOG.md` güncellenmelidir
+- Testler: `python -m pytest tests -q` (`tests/` klasörü)
 - Semantic versioning: breaking=MAJOR, yeni özellik=MINOR, düzeltme=PATCH
 
 ---

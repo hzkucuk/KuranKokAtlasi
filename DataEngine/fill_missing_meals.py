@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SemantikGalaksi -- Eksik Mealleri Doldurma Scripti
+"""Kur'an-ı Kerim Kök Atlası -- Eksik Mealleri Doldurma Scripti
 
 Sueleymaniye Vakfi Meali web sitesinden eksik (bos) meal alanlarini
 dogrudan HTML parse ile doldurur. AI kullanmaz, direkt BeautifulSoup

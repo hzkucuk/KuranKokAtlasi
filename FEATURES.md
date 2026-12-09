@@ -1,4 +1,4 @@
-﻿# FEATURES - Kur'an-ı Kerim Kelime Kök Uzayı
+﻿# FEATURES - Kur'an-ı Kerim Kök Atlası
 
 ## SQLite Veritabani (v1.0.0+)
 Tum Kur'an verisi artik SQLite veritabaninda tek kaynak (single source of truth) olarak saklanir. v1.1.0 ile Frontend dogrudan API uzerinden SQLite'tan veri yukler (pure SQLite).
@@ -59,20 +59,6 @@ Tüm UI metinleri JSON tabanlı locale dosyaları ile çoklu dile çevrilebilir.
 | SVG Bayraklar | ~42 ülke SVG bayrak (`flags.js`), bilinmeyen kodlar için renkli placeholder |
 | Bayrak SDF Shader | 5 ülke bayrağı GLSL SDF fonksiyonu — gezegen kaplamalarında dil bazlı |
 | Fatiha İstisnası | Fatiha suresi daima Türk bayrağı gösterir |
-
-## EXE Olarak Dağıtım (PyInstaller)
-Uygulama PyInstaller ile tek klasör (one-folder) EXE olarak paketlenebilir.
-
-| Bileşen | Açıklama |
-|---------|----------|
-| `SemantikGalaksi.spec` | PyInstaller build tanımı — Frontend, config.json otomatik dahil |
-| `build_exe.bat` | Tek çift tıkla EXE oluşturma |
-| Frozen Mode | `sys._MEIPASS` ile bundle dosyaları, `sys.executable` ile yazılabilir kullanıcı verileri ayrılır |
-
-- **Bundle edilen dosyalar** (salt-okunur): `Frontend/` klasörü, `config.json`
-- **Yazılabilir dosyalar** (EXE yanında oluşur): `webview_data/`, `notes/`, `config.json` (kullanıcı kopyası)
-- **Build**: Proje kök dizininde `build_exe.bat` çalıştırın → `dist\SemantikGalaksi\SemantikGalaksi.exe`
-- **Dağıtım**: `dist\SemantikGalaksi` klasörünü ZIP olarak paketleyin
 
 ## Uzay Yerleşim Modelleri
 Sureler ve ayetler 5 farklı 3D yerleşim modeliyle uzayda konumlandırılabilir. Tüm modellerde **Dünya-Ay ölçeği** kullanılır:
@@ -175,7 +161,7 @@ Masaüstü EXE açılışta GitHub Release API üzerinden yeni sürüm kontrolü
 |---------|----------|
 | Sürüm Kontrolü | GitHub Release API'den en son sürüm etiketi çekilir, yerel VERSION ile karşılaştırılır |
 | Bildirim | Yeşil toast bildirimi ile kullanıcıya yeni sürüm sunulur ("Güncelle" / "Kapat") |
-| Yedekleme | Güncelleme öncesi `%APPDATA%/SemantikGalaksi/backups/` altına ZIP yedek alınır |
+| Yedekleme | Güncelleme öncesi `%APPDATA%/KuranKokAtlasi/backups/` altına ZIP yedek alınır |
 | MSI İndirme | GitHub Release'den Server MSI paketi `%TEMP%` dizinine indirilir |
 | Sessiz Kurulum | `msiexec /passive /norestart` ile arka planda kurulum yapılır |
 
@@ -193,7 +179,7 @@ Masaüstü EXE açılışta GitHub Release API üzerinden yeni sürüm kontrolü
 - **Başlatma Gecikmesi**: Uygulama yüklendikten 5 saniye sonra arka planda kontrol başlar
 
 ## Arapça Arama Desteği
-Hem üst arama çubuğu hem HUD panelindeki semantik bağlantı araması Arapça girişi destekler.
+Hem üst arama çubuğu hem HUD panelindeki kök bağlantı araması Arapça girişi destekler.
 
 ### Arama Motoru
 | Özellik | Açıklama |
@@ -212,7 +198,7 @@ Hem üst arama çubuğu hem HUD panelindeki semantik bağlantı araması Arapça
 | Konum | Buton | Kullanım |
 |-------|-------|----------|
 | Üst arama çubuğu | ع | Ayet metni ve kök arama |
-| HUD semantik bağlantılar | ع | Bağlantılı ayetleri filtreleme |
+| HUD kök bağlantıları | ع | Bağlantılı ayetleri filtreleme |
 | JSON Editör | ⌨ Arapça | Veri seti düzenleme |
 
 - **RTL modu**: Klavye aktifken input yönü sağdan sola döner, Amiri fontu aktif olur
@@ -228,7 +214,7 @@ Kur'an kelime köklerinin kapsamlı istatistiksel analizi — 3D uzay modellerin
 | Co-occurrence | En sık 20 kökün birlikte geçme ısı haritası (Canvas heatmap) |
 | Sure-Kök Yoğunluk | 114 sure × top 20 kök yoğunluk ısı haritası |
 | Ağ Metrikleri | Derece dağılımı, merkezi ayetler (hub), kök köprü gücü (sure yayılımı) |
-| Kök Ailesi Kümeleme | Aynı ayetlerde birlikte geçen köklerin semantik gruplandırması |
+| Kök Ailesi Kümeleme | Aynı ayetlerde birlikte geçen köklerin anlam gruplandırması |
 | Genel Bakış | Hapax legomena, ort/maks kök sayısı, bağlantı yoğunluğu |
 
 ### Erişim
@@ -412,7 +398,7 @@ Her dataset, locale ve kök sözlüğü kaydetme işleminde otomatik diff kaydı
 
 - **RotatingFileHandler**: 5 MB × 5 yedek dosya
 - **Format**: `timestamp | CATEGORY | LEVEL | message | key=value`
-- **Depolama**: Geliştirme modunda `DataEngine/logs/`, paketlenmiş modda `%APPDATA%/SemantikGalaksi/logs/`
+- **Depolama**: Geliştirme modunda `DataEngine/logs/`, paketlenmiş modda `%APPDATA%/KuranKokAtlasi/logs/`
 - **Admin API**: `GET /api/logs?category=system&limit=100&level=ERROR` — log görüntüleme endpoint'i
 - **Fallback**: `logger.py` bulunamazsa sessiz `_NullLog` nesneleri devreye girer
 

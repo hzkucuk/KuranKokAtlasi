@@ -1,5 +1,5 @@
 """
-SemantikGalaksi — Otomatik Güncelleme Modülü
+Kur'an-ı Kerim Kök Atlası — Otomatik Güncelleme Modülü
 ─────────────────────────────────────────────
 GitHub Release API üzerinden sürüm kontrolü,
 kullanıcı verisi yedekleme ve MSI güncelleme.
@@ -8,7 +8,7 @@ Akış:
     1. Uygulama açılışında arka planda GitHub'dan son sürüm kontrol edilir
     2. Güncelleme varsa kullanıcıya toast bildirimi gösterilir
     3. Kullanıcı "Güncelle" derse:
-        a) %APPDATA%/SemantikGalaksi/backups/ altına ZIP yedek alınır
+        a) %APPDATA%/KuranKokAtlasi/backups/ altına ZIP yedek alınır
         b) MSI temp'e indirilir
         c) SHA-256 doğrulanır, msiexec doğrudan başlatılır
         d) Uygulama kapanır, MSI yeni sürümü kurar
@@ -26,11 +26,13 @@ import subprocess
 import tempfile
 import urllib.request
 
-GITHUB_REPO = "hzkucuk/SemantikGalaksi"
+GITHUB_REPO = "hzkucuk/KuranKokAtlasi"
+_LEGACY_REPO = "hzkucuk/SemantikGalaksi"   # depo yeniden adlandirildi; GitHub eski adi yonlendirir
 GITHUB_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 # Indirme yalniz bu depodaki surum eklerinden yapilir.
-_DOWNLOAD_PREFIX = f"https://github.com/{GITHUB_REPO}/releases/download/"
-_MSI_NAME_RE = re.compile(r'^SemantikGalaksi-\d+\.\d+\.\d+-(server|client)-win64\.msi$')
+_DOWNLOAD_PREFIXES = tuple(f"https://github.com/{r}/releases/download/"
+                           for r in (GITHUB_REPO, _LEGACY_REPO))
+_MSI_NAME_RE = re.compile(r'^KuranKokAtlasi-\d+\.\d+\.\d+-(server|client)-win64\.msi$')
 CHECKSUMS_ASSET = 'SHA256SUMS.txt'
 _MAX_MSI_BYTES = 500 * 1024 * 1024
 
@@ -43,18 +45,16 @@ def _get_app_dir():
 
 
 def _get_user_data_dir():
-    """Kullanıcı veri dizini: frozen modda %APPDATA%/SemantikGalaksi,
+    """Kullanıcı veri dizini: frozen modda %APPDATA%/KuranKokAtlasi,
     geliştirme modunda proje kökü."""
     if getattr(sys, 'frozen', False):
-        appdata = os.environ.get('APPDATA', os.path.expanduser('~'))
-        ud = os.path.join(appdata, 'SemantikGalaksi')
-        os.makedirs(ud, exist_ok=True)
-        return ud
+        import app_paths
+        return app_paths.appdata_dir()
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _get_backup_dir():
-    """Yedekleme dizini: %APPDATA%/SemantikGalaksi/backups
+    """Yedekleme dizini: %APPDATA%/KuranKokAtlasi/backups
     (MSI kaldırılsa bile yedekler korunur)"""
     d = os.path.join(_get_user_data_dir(), 'backups')
     os.makedirs(d, exist_ok=True)
@@ -79,7 +79,7 @@ def _parse_version(v):
 
 
 def _fetch(url, timeout=30):
-    req = urllib.request.Request(url, headers={'User-Agent': 'SemantikGalaksi-Updater'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'KuranKokAtlasi-Updater'})
     return urllib.request.urlopen(req, timeout=timeout)
 
 
@@ -105,7 +105,7 @@ def check_for_update(mode='server'):
     mode = 'client' if mode == 'client' else 'server'
     try:
         req = urllib.request.Request(GITHUB_API_URL, headers={
-            'User-Agent': 'SemantikGalaksi-Updater',
+            'User-Agent': 'KuranKokAtlasi-Updater',
             'Accept': 'application/vnd.github.v3+json'
         })
         with urllib.request.urlopen(req, timeout=10) as resp:
@@ -125,7 +125,7 @@ def check_for_update(mode='server'):
             return {'available': False, 'current': current, 'latest': latest,
                     'error': 'Surumde uygun MSI ya da SHA256SUMS.txt yok'}
         for a in (msi, sums_asset):
-            if not a.get('browser_download_url', '').startswith(_DOWNLOAD_PREFIX):
+            if not a.get('browser_download_url', '').startswith(_DOWNLOAD_PREFIXES):
                 return {'available': False, 'current': current, 'latest': latest,
                         'error': 'Beklenmeyen indirme adresi'}
         with _fetch(sums_asset['browser_download_url']) as resp:
@@ -189,7 +189,7 @@ def create_backup():
     ver = get_current_version()
     zip_path = os.path.join(backup_dir, f'SGX_v{ver}_{ts}.zip')
 
-    # Kullanıcı verileri %APPDATA%/SemantikGalaksi altında
+    # Kullanıcı verileri %APPDATA%/KuranKokAtlasi altında
     user_items = ['webview_data', 'notes', 'config.json', 'datasets', 'locales', 'quran.db']
     # VERSION uygulama kök dizininde kalır
     app_items = ['VERSION']
@@ -241,7 +241,7 @@ def download_and_install(info):
     msi_url = info.get('msi_url', '')
     msi_name = info.get('msi_name', '')
     expected = (info.get('sha256') or '').lower()
-    if not msi_url.startswith(_DOWNLOAD_PREFIX) or not _MSI_NAME_RE.match(msi_name):
+    if not msi_url.startswith(_DOWNLOAD_PREFIXES) or not _MSI_NAME_RE.match(msi_name):
         raise ValueError('Gecersiz guncelleme kaynagi')
     if not re.fullmatch(r'[0-9a-f]{64}', expected):
         raise ValueError('Gecersiz SHA-256 ozeti')

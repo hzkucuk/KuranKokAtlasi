@@ -1,4 +1,4 @@
-/** SemantikGalaksi — HTML kacis yardimcilari (XSS korumasi) */
+/** Kur'an-ı Kerim Kök Atlası — HTML kacis yardimcilari (XSS korumasi) */
 
 function esc(s) {
     if (s === null || s === undefined) return '';

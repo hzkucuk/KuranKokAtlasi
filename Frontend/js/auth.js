@@ -1,4 +1,4 @@
-﻿/** SemantikGalaksi — Kimlik Doğrulama */
+﻿/** Kur'an-ı Kerim Kök Atlası — Kimlik Doğrulama */
 
 var authFetch = (url, opts = {}) => {
     if (!opts.headers) opts.headers = {};

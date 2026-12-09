@@ -1,4 +1,4 @@
-# 🕋 Kur'an-ı Kerim Kelime Kök Uzayı — Kurulum ve Kullanım Kılavuzu
+# 🕋 Kur'an-ı Kerim Kök Atlası — Kurulum ve Kullanım Kılavuzu
 
 > **Sürüm:** 1.0.0 · **Son Güncelleme:** 2025-07-28
 >
@@ -13,7 +13,7 @@
 3. [Ortam Değişkenleri ve `.env` Yapılandırması](#3--ortam-değişkenleri-ve-env-yapılandırması)
 4. [Sunucu Yapılandırması (`config.json`)](#4--sunucu-yapılandırması-configjson)
 5. [Uygulamayı Çalıştırma](#5--uygulamayı-çalıştırma)
-6. [EXE Olarak Paketleme (Dağıtım)](#6--exe-olarak-paketleme-dağıtım)
+6. [MSI Installer Paketi Oluşturma (Dağıtım)](#6--msi-installer-paketi-oluşturma-dağıtım)
 7. [Temel Kullanım Senaryoları](#7--temel-kullanım-senaryoları)
 8. [API Referansı](#8--api-referansı)
 9. [Sık Karşılaşılan Hatalar ve Çözümleri](#9--sık-karşılaşılan-hatalar-ve-çözümleri)
@@ -51,8 +51,8 @@ pip --version
 ### 2.1 — Repo Klonlama
 
 ```bash
-git clone <REPO_URL> KuranKokUzayi
-cd KuranKokUzayi
+git clone <REPO_URL> KuranKokAtlasi
+cd KuranKokAtlasi
 ```
 
 ### 2.2 — Sanal Ortam Oluşturma
@@ -91,16 +91,16 @@ Yüklenecek paketler:
 | `python-dotenv` | ≥ 1.0.0 | `.env` dosyası desteği |
 | `aiohttp` | ≥ 3.8.0 | Asenkron HTTP |
 | `pywebview` | ≥ 5.0 | Masaüstü pencere (WebView) |
-| `pyinstaller` | ≥ 6.0 | EXE paketleme (opsiyonel) |
+| `cx_Freeze` | ≥ 7.0 | MSI paketleme (opsiyonel) |
 
-💡 **İpucu:** EXE oluşturmayacaksanız `pyinstaller` kurulumu zorunlu değildir.
+💡 **İpucu:** MSI oluşturmayacaksanız `cx_Freeze` kullanılmaz; yine de `requirements.txt` ile birlikte kurulur.
 
 ### 2.4 — Proje Dizin Yapısı
 
 Kurulum sonrası dizin yapısı aşağıdaki gibi olmalıdır:
 
 ```
-KuranKokUzayi/
+KuranKokAtlasi/
 ├── DataEngine/
 │   ├── desktop_app.py          # Ana uygulama (sunucu + masaüstü)
 │   ├── config.json             # Sunucu yapılandırması
@@ -109,15 +109,15 @@ KuranKokUzayi/
 │   └── generate_besmele_audio.py  # Besmele ses üretici
 ├── Frontend/
 │   ├── index.html              # Ana arayüz (Three.js 3D uzay)
-│   ├── warp.html               # Warp geçiş efekti
 │   ├── quran_data.json         # Kur'an verileri
 │   ├── three.min.js            # Three.js kütüphanesi
 │   ├── OrbitControls.js        # 3D kamera kontrolü
 │   ├── tailwind.min.js         # Tailwind CSS
 │   ├── besmele.wav             # Besmele ses dosyası
 │   └── datasets/               # Kullanıcı veri setleri
-├── SemantikGalaksi.spec        # PyInstaller build tanımı
-├── build_exe.bat               # EXE build script'i
+├── setup.py                    # cx_Freeze MSI build tanımı
+├── build_msi.bat               # MSI build script'i
+├── tests/                      # pytest testleri
 ├── CHANGELOG.md
 ├── FEATURES.md
 └── INSTALL.md                  # Bu dosya
@@ -233,7 +233,7 @@ Birden fazla makineyle çalışırken (örn. 1 ana makine + 1 terminal):
 Server modu, HTTP/WebSocket sunucusunu başlatır ve pywebview ile native bir pencere açar:
 
 ```bash
-cd KuranKokUzayi
+cd KuranKokAtlasi
 python DataEngine/desktop_app.py
 ```
 
@@ -251,7 +251,7 @@ Client modu, sunucu başlatmadan uzak sunucuya bağlanan bir masaüstü penceres
 python DataEngine/desktop_app.py --mode client
 ```
 
-Veya `config.json` içinde `"mode": "client"` ayarlayarak doğrudan EXE'yi çalıştırın.
+Veya `config.json` içinde `"mode": "client"` ayarlayarak doğrudan `KuranKokAtlasi.exe` dosyasını çalıştırın.
 
 ### 5.3 — Web Modu (Tarayıcıdan Erişim)
 
@@ -292,42 +292,40 @@ python DataEngine/desktop_app.py --host 127.0.0.1 --port 3000
 
 ---
 
-## 6 · EXE Olarak Paketleme (Dağıtım)
+## 6 · MSI Installer Paketi Oluşturma (Dağıtım)
 
-Python kurulmadan çalışacak bağımsız bir EXE oluşturmak için:
+Python kurulmadan çalışacak Windows kurulum paketleri (MSI) cx_Freeze ile oluşturulur:
 
 ### 6.1 — Build
 
 ```bash
-# Proje kök dizininde
-build_exe.bat
+# Proje kök dizininde (server + client MSI)
+build_msi.bat
 ```
 
-Veya manuel olarak:
+Veya manuel olarak (tek MSI):
 
 ```bash
-pyinstaller SemantikGalaksi.spec --noconfirm
+python setup.py bdist_msi
 ```
 
 ### 6.2 — Çıktı
 
 ```
 dist/
-└── SemantikGalaksi/
-    ├── SemantikGalaksi.exe    # Ana çalıştırılabilir dosya
-    ├── config.json             # Yapılandırma (düzenlenebilir)
-    └── ... (bağımlılık DLL'leri)
+├── KuranKokAtlasi-X.Y.Z-server-win64.msi
+└── KuranKokAtlasi-X.Y.Z-client-win64.msi
 ```
 
 ### 6.3 — Dağıtım
 
-1. `dist\SemantikGalaksi` klasörünü ZIP olarak paketleyin
-2. Hedef bilgisayarda ZIP'i çıkartın
-3. `SemantikGalaksi.exe` dosyasını çalıştırın
+1. İlgili `.msi` dosyasını hedef bilgisayara kopyalayın
+2. MSI'ı çalıştırın; varsayılan kurulum dizini `C:\KuranKokAtlasi` olur
+3. Masaüstü veya Başlat Menüsü kısayolundan `KuranKokAtlasi.exe` uygulamasını açın
 
-💡 **İpucu:** EXE yanında oluşan `config.json` dosyasını düzenleyerek port/host ayarlarını değiştirebilirsiniz.
+💡 **İpucu:** Port/host ayarları için `config.json` dosyasını düzenleyin.
 
-⚠️ **Uyarı:** Bundle edilen dosyalar (Frontend vb.) salt okunurdur. Kullanıcı verileri (notlar, API anahtarları, config) EXE'nin bulunduğu dizine yazılır.
+⚠️ **Uyarı:** Kurulum dizinindeki dosyalar salt okunurdur. Kullanıcı verileri (notlar, API anahtarları, config, yedekler, loglar) `%APPDATA%/KuranKokAtlasi` altına yazılır; eski `%APPDATA%/SemantikGalaksi` klasörü varsa ilk açılışta yeni adına otomatik taşınır.
 
 ---
 
@@ -531,7 +529,7 @@ python DataEngine/generate_besmele_audio.py <API_KEY>
 ### 10.1 — Kaynak Koddan Güncelleme
 
 ```bash
-cd KuranKokUzayi
+cd KuranKokAtlasi
 
 # Son değişiklikleri çek
 git pull origin main
@@ -546,15 +544,12 @@ pip install -r DataEngine/requirements.txt --upgrade
 python DataEngine/desktop_app.py
 ```
 
-### 10.2 — EXE Güncelleme
+### 10.2 — MSI Güncelleme
 
-1. Yeni sürümün ZIP dosyasını indirin
-2. Mevcut `config.json` ve `notes/` klasörünü yedekleyin
-3. Eski `SemantikGalaksi` klasörünü silin
-4. Yeni ZIP'i aynı konuma çıkartın
-5. Yedeklediğiniz `config.json` ve `notes/` klasörünü geri kopyalayın
+1. Yeni sürümün `.msi` dosyasını indirin (veya uygulamanın otomatik güncelleme bildirimini kullanın)
+2. MSI'ı mevcut kurulumun üzerine çalıştırın
 
-⚠️ **Uyarı:** EXE güncellemesinde `config.json` ve `notes/` klasörünü yedeklemeyi unutmayın — aksi takdirde yapılandırmanız ve notlarınız kaybolur.
+💡 **İpucu:** Kullanıcı verileri `%APPDATA%/KuranKokAtlasi` altında tutulur ve güncellemede korunur; güncelleme öncesi otomatik ZIP yedek `backups/` klasörüne alınır.
 
 ---
 
@@ -567,16 +562,16 @@ python DataEngine/desktop_app.py
 deactivate
 
 # Proje dizinini sil
-rm -rf KuranKokUzayi      # Linux/macOS
-rmdir /s /q KuranKokUzayi  # Windows CMD
-Remove-Item -Recurse -Force KuranKokUzayi  # PowerShell
+rm -rf KuranKokAtlasi      # Linux/macOS
+rmdir /s /q KuranKokAtlasi  # Windows CMD
+Remove-Item -Recurse -Force KuranKokAtlasi  # PowerShell
 ```
 
-### 11.2 — EXE Kurulumu
+### 11.2 — MSI Kurulumu
 
-`SemantikGalaksi` klasörünü silin. Uygulama kayıt defterine (registry) herhangi bir giriş yapmaz.
+Denetim Masası → Program Kaldır bölümünden uygulamayı kaldırın (varsayılan dizin: `C:\KuranKokAtlasi`). Uygulama kayıt defterine (registry) kullanıcı verisi yazmaz.
 
-💡 **İpucu:** Kullanıcı verilerini (notlar, API anahtarları) saklamak istiyorsanız silmeden önce `notes/` ve `webview_data/` klasörlerini yedekleyin.
+💡 **İpucu:** Kullanıcı verilerini (notlar, API anahtarları) saklamak istiyorsanız kaldırmadan sonra `%APPDATA%/KuranKokAtlasi` klasörünü silmeyin (kaldırma bu klasöre dokunmaz).
 
 ---
 

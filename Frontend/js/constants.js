@@ -1,4 +1,4 @@
-/** SemantikGalaksi — Sabitler ve Yardımcı Fonksiyonlar */
+/** Kur'an-ı Kerim Kök Atlası — Sabitler ve Yardımcı Fonksiyonlar */
 
 var arabicToLatinMap = {
     'ا': 'E', 'أ': 'E', 'إ': 'E', 'آ': 'E', 'ب': 'B', 'ت': 'T', 'ث': 'TH', 'ج': 'C', 'ح': 'H', 'خ': 'KH',

@@ -1,4 +1,4 @@
-/** SemantikGalaksi — API Key Yonetimi (localStorage)
+/** Kur'an-ı Kerim Kök Atlası — API Key Yonetimi (localStorage)
  *  Desteklenen provider'lar: gemini, claude
  */
 

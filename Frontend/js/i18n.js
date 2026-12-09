@@ -1,4 +1,4 @@
-﻿/** SemantikGalaksi — i18n (Çoklu Dil Desteği) Motoru
+﻿/** Kur'an-ı Kerim Kök Atlası — i18n (Çoklu Dil Desteği) Motoru
  *  Türkçe gömülü fallback, JSON locale dosyaları, otomatik algılama, localStorage hatırlama.
  *  Bağımlılıklar: Yok (ilk yüklenmeli)
  */
@@ -21,7 +21,7 @@ var I18n = (function () {
 
         // Portrait Warning
         'portrait.title': 'Cihazınızı Yatay Çevirin',
-        'portrait.desc': 'Kur\'an-ı Kerim Kelime Kök Uzayı yalnızca yatay (landscape) modda çalışır. Lütfen cihazınızı yan çevirin.',
+        'portrait.desc': 'Kur\'an-ı Kerim Kök Atlası yalnızca yatay (landscape) modda çalışır. Lütfen cihazınızı yan çevirin.',
 
         // Login
         'login.title': 'Giriş Yap',
@@ -260,7 +260,7 @@ var I18n = (function () {
         'hud.speak': 'Seslendir',
         'hud.surah': 'Sure',
         'hud.rootAnalysisTitle': 'Sülâsi Kök Analizi',
-        'hud.connectionsTitle': 'Semantik Bağlantılar',
+        'hud.connectionsTitle': 'Kök Bağlantıları',
         'hud.searchPlaceholder': 'Ayet, sure veya kök ara...',
         'hud.statsTitle': 'Kök İstatistikleri',
         'hud.analysisTitle': 'Kök Analiz Raporu',
@@ -328,8 +328,8 @@ var I18n = (function () {
         'analyzer.exportSuccess': 'Dosya basariyla kaydedildi.',
 
         // Header Brand
-        'header.appTitle': 'Kur\'an-ı Kerim Kelime Kök Uzayı',
-        'header.appSubtitle': '3D Semantik Analiz',
+        'header.appTitle': 'Kur\'an-ı Kerim Kök Atlası',
+        'header.appSubtitle': '3D Kök Analizi',
         'header.searchPlaceholder': 'Sure, koordinat, meal veya Arapça ara...',
         'header.arabicKeyboard': 'Arapça Klavye',
 

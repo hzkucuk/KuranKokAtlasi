@@ -1,4 +1,4 @@
-/** SemantikGalaksi — Ülke Bayrakları SVG Haritası
+/** Kur'an-ı Kerim Kök Atlası — Ülke Bayrakları SVG Haritası
  *  Locale kodundan (TR-tr, EN-en, DE-de vb.) SVG bayrak döndürür.
  *  Bilinmeyen kodlar için otomatik renkli placeholder üretir.
  *  Bağımlılıklar: Yok (i18n.js'ten önce yüklenmeli)

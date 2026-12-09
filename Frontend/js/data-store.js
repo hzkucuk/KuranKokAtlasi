@@ -1,4 +1,4 @@
-/** SemantikGalaksi — Veri Seti Yönetimi (Sunucu API + IndexedDB fallback) */
+/** Kur'an-ı Kerim Kök Atlası — Veri Seti Yönetimi (Sunucu API + IndexedDB fallback) */
 
 var DatasetStore = {
     _DB: 'sgx_ds', _STORE: 'ds', _db: null, _serverOk: null, _wsPort: null,

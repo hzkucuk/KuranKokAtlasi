@@ -1,4 +1,4 @@
-﻿# Copilot Direktifi — SemantikGalaksi
+﻿# Copilot Direktifi — KuranKokAtlasi
 
 **Öncelik:** Güvenlik > Mimari bütünlük > Stabilite > Performans
 

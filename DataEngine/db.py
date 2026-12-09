@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SemantikGalaksi — Veritabani Erisim Katmani (db.py)
+"""Kur'an-ı Kerim Kök Atlası — Veritabani Erisim Katmani (db.py)
 
 CRUD islemleri, JSON export ve butunluk kontrolu.
 desktop_app.py bu modulu kullanarak SQLite uzerinden veri yonetir.

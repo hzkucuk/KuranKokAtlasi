@@ -1,5 +1,5 @@
 """
-SemantikGalaksi -- Merkezi Log Sistemi
+Kur'an-ı Kerim Kök Atlası -- Merkezi Log Sistemi
 =======================================
 Uc kategori:
   SYSTEM : Sunucu yasam dongusu, port, config, WebSocket, hatalar
@@ -23,11 +23,11 @@ import datetime
 
 # --- Log dizini ---
 def _get_log_dir():
-    """Loglarin saklanacagi dizin. Frozen modda %APPDATA%/SemantikGalaksi/logs"""
+    """Loglarin saklanacagi dizin. Frozen modda %APPDATA%/KuranKokAtlasi/logs"""
     import sys
     if getattr(sys, 'frozen', False):
-        appdata = os.environ.get('APPDATA', os.path.expanduser('~'))
-        d = os.path.join(appdata, 'SemantikGalaksi', 'logs')
+        import app_paths
+        d = os.path.join(app_paths.appdata_dir(), 'logs')
     else:
         d = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'logs')
     os.makedirs(d, exist_ok=True)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""SemantikGalaksi -- Tam DB-Site Senkronizasyon Kontrolu
+"""Kur'an-ı Kerim Kök Atlası -- Tam DB-Site Senkronizasyon Kontrolu
 
 Sueleymaniye Vakfi sitesindeki tum 114 sure x 6236 ayeti DB ile
 alan alan karsilastirir ve farklilik raporu uretir.
@@ -34,7 +34,8 @@ from bs4 import BeautifulSoup
 DOMAIN = "https://www.suleymaniyevakfimeali.com"
 BASE_URL = DOMAIN + "/Meal/"
 if getattr(sys, 'frozen', False):
-    _app_data = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'SemantikGalaksi')
+    import app_paths
+    _app_data = app_paths.appdata_dir()
     DB_PATH = os.path.join(_app_data, "quran.db")
 else:
     DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "quran.db")
@@ -627,7 +628,7 @@ def main():
         sure_range = range(1, 115)
 
     print("=" * 60)
-    print("  SemantikGalaksi - DB/Site Senkronizasyon Kontrolu")
+    print("  Kur'an-ı Kerim Kök Atlası - DB/Site Senkronizasyon Kontrolu")
     print("=" * 60)
     if do_fix:
         print("  MOD: DUZELTME (--fix)")
