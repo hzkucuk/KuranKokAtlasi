@@ -1,10 +1,10 @@
 ﻿<p align="center">
-  <img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Rust-Tauri_2-DEA584?style=for-the-badge&logo=rust&logoColor=white" alt="Rust">
   <img src="https://img.shields.io/badge/Three.js-r128-000000?style=for-the-badge&logo=three.js&logoColor=white" alt="Three.js">
   <img src="https://img.shields.io/badge/Tailwind_CSS-3.x-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind">
   <img src="https://img.shields.io/badge/WebSocket-RFC_6455-4353FF?style=for-the-badge" alt="WebSocket">
   <img src="https://img.shields.io/badge/SQLite-3.x-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite">
-  <img src="https://img.shields.io/badge/S%C3%BCr%C3%BCm-1.5.3-34d399?style=for-the-badge" alt="Sürüm">
+  <img src="https://img.shields.io/badge/S%C3%BCr%C3%BCm-2.0.0-34d399?style=for-the-badge" alt="Sürüm">
   <img src="https://img.shields.io/badge/Lisans-MIT-34d399?style=for-the-badge" alt="Lisans">
   <br>
   <a href="https://github.com/hzkucuk/KuranKokAtlasi/actions/workflows/release.yml">
@@ -396,85 +396,48 @@ KuranKokAtlasi/
 
 | Bileşen | Minimum | Önerilen |
 |---------|---------|----------|
-| Python | 3.10+ | 3.12 |
 | İşletim Sistemi | Windows 10 | Windows 11 |
 | RAM | 4 GB | 8 GB |
 | GPU | WebGL 2.0 desteği | Ayrık GPU |
 
-### Kurulum
+Geliştirme için: [Rust](https://rustup.rs) (stable) ve Tauri CLI (`npm install -g @tauri-apps/cli@2`).
+
+### Geliştirme
 
 ```bash
-# 1. Repoyu klonlayın
 git clone <REPO_URL> KuranKokAtlasi
 cd KuranKokAtlasi
 
-# 2. Sanal ortam oluşturun
-python -m venv venv
-.\venv\Scripts\Activate.ps1      # PowerShell
-# venv\Scripts\activate.bat      # CMD
+# Masaüstü uygulaması (pencere + gömülü sunucu)
+cd src-tauri && tauri dev
 
-# 3. Bağımlılıkları yükleyin
-pip install -r DataEngine/requirements.txt
+# Yalnız sunucu (pencere olmadan)
+cargo run -p kka-server -- --web-root Frontend --bundled-db DataEngine/quran.db --port 8080
 
-# 4. (Opsiyonel) Gemini API anahtarınızı ayarlayın
-#    DataEngine/.env dosyasını düzenleyin:
-#    API_KEY=sizin_gemini_api_anahtariniz
-
-# 5. Uygulamayı başlatın
-python DataEngine/desktop_app.py
+# Testler
+cargo test -p kka-server
 ```
 
-Uygulama başladığında:
-```
-Sunucu başlatıldı: http://127.0.0.1:8080
-WebSocket:         ws://127.0.0.1:8081
-Ağ erişimi:        http://192.168.x.x:8080
-Varsayılan giriş:  admin / admin123
-```
-
-> 📘 Detaylı kurulum talimatları için bkz. [INSTALL.md](INSTALL.md)
+Varsayılan giriş: `admin / admin123` — ilk girişte şifre değiştirilir (yalnız sunucu bilgisayarından).
 
 ---
 
-## 📦 MSI Installer Paketi
-
-Profesyonel Windows kurulum paketi (MSI) oluşturmak için:
+## 📦 MSI Kurulum Paketi
 
 ```bash
-# Proje kök dizininde
-build_msi.bat
-
-# veya doğrudan (tek MSI)
-python setup.py bdist_msi
+cd src-tauri
+tauri build --bundles msi                                             # Server
+KKA_CLIENT_BUILD=1 tauri build --bundles msi --config tauri.client.conf.json   # Terminal
 ```
-
-Script otomatik olarak:
-1. ✅ Python varlığını kontrol eder
-2. ✅ `cx_Freeze` yoksa kurar
-3. ✅ Proje bağımlılıklarını yükler
-4. ✅ `Frontend/js/state.js` versiyonunu senkronize eder
-5. ✅ **Server MSI** oluşturur (tüm dosyalar dahil)
-6. ✅ **Client MSI** oluşturur (JSON veriler hariç — sunucudan alınır)
-
-Çıktı:
-- `dist/KuranKokAtlasi-X.Y.Z-server-win64.msi`
-- `dist/KuranKokAtlasi-X.Y.Z-client-win64.msi`
-
-### MSI Paketi İçeriği
 
 | Bileşen | Dahil mi? |
 |---------|----------|
-| Python runtime | ✅ Gömülü (ayrı kurulum gerektirmez) |
-| Tüm Python bağımlılıkları | ✅ (pywebview, requests, aiohttp, vb.) |
-| Frontend dosyaları | ✅ (HTML, JS modülleri, JSON, ses, panorama) |
-| Uygulama ikonu (ay-yıldız) | ✅ EXE + kısayollar |
+| Uygulama (tek exe, Rust) | ✅ Ek çalışma ortamı gerekmez |
+| Frontend dosyaları ve veritabanı | ✅ Server paketinde |
 | WebView2 runtime | ⚠️ Windows 10+ ile birlikte gelir |
-| Masaüstü kısayolu | ✅ Otomatik oluşturulur |
-| Başlat Menüsü kısayolu | ✅ Otomatik oluşturulur |
-| Kaldırma desteği | ✅ Denetim Masası → Program Kaldır |
-| Kullanıcı verisi koruması | ✅ `%APPDATA%` — kaldırmada silinmez |
-
-> 💡 **Not:** MSI paketi Python'u içine gömer — hedef makinede Python kurulu olmasına gerek yoktur.
+| Masaüstü / Başlat Menüsü kısayolu | ✅ |
+| Kullanıcı verisi koruması | ✅ `%APPDATA%\KuranKokAtlasi` — kaldırmada silinmez |
+| 1.5.x'ten yükseltme | ✅ Aynı yükseltme kodu; veriler, kullanıcılar ve ayarlar korunur |
 
 ### 🚀 Otomatik Release (CI/CD)
 
@@ -504,8 +467,7 @@ Birden fazla makineyle çalışırken (örn. 1 sunucu + N terminal):
   "mode": "server",
   "port": 8080,
   "host": "0.0.0.0",
-  "auto_port": false,
-  "ws_port": 8081
+  "auto_port": false
 }
 ```
 
@@ -514,12 +476,12 @@ Birden fazla makineyle çalışırken (örn. 1 sunucu + N terminal):
 {
   "mode": "client",
   "server_ip": "192.168.2.5",
-  "server_port": 8080,
-  "server_ws_port": 8081
+  "server_port": 8080
 }
 ```
 
-> ⚠️ Sunucuda Windows Firewall'dan `8080` ve `8081` portlarını açın.
+> ⚠️ Sunucuda Windows Firewall'dan `8080` portunu açın (WebSocket de aynı portu kullanır).
+> Varsayılan `admin` şifresi ağdan değiştirilemez; ilk girişi sunucu bilgisayarında yapın.
 
 ---
 
@@ -531,12 +493,11 @@ Birden fazla makineyle çalışırken (örn. 1 sunucu + N terminal):
 |-----------|-----------|----------|
 | `mode` | `"server"` | `"server"` veya `"client"` |
 | `port` | `8080` | HTTP sunucu portu |
-| `host` | `"0.0.0.0"` | Dinleme adresi |
+| `host` | `"127.0.0.1"` | Dinleme adresi (ağ için `"0.0.0.0"`) |
 | `auto_port` | `false` | Port meşgulse otomatik boş port bul |
-| `ws_port` | `8081` | WebSocket sunucu portu |
 | `server_ip` | `"127.0.0.1"` | Client: uzak sunucu IP |
 | `server_port` | `8080` | Client: uzak sunucu HTTP portu |
-| `server_ws_port` | `8081` | Client: uzak sunucu WS portu |
+| `allowed_hosts` | `[]` | Ek kabul edilen Host adları (ör. sunucunun DNS adı) |
 
 ### Yapılandırma Öncelik Sırası
 
@@ -546,9 +507,9 @@ config.json  <  Ortam Değişkeni (SGX_PORT, SGX_HOST)  <  CLI (--port, --host, 
 
 ```bash
 # CLI örnekleri
-python DataEngine/desktop_app.py --port 9090
-python DataEngine/desktop_app.py --mode client
-python DataEngine/desktop_app.py --host 127.0.0.1 --port 3000
+KuranKokAtlasi.exe --port 9090
+KuranKokAtlasi.exe --mode client
+KuranKokAtlasi.exe --host 0.0.0.0 --port 3000
 ```
 
 ### `.env` — Gemini API
@@ -627,24 +588,15 @@ Tüm endpoint'ler `Authorization: Bearer <token>` header'ı gerektirir (login ha
 ### Backend
 | Teknoloji | Kullanım |
 |-----------|----------|
-| **Python** `http.server` | HTTP sunucusu (stdlib, ek bağımlılık yok) |
-| **Python** `socket` + `struct` | Raw WebSocket sunucusu (RFC 6455) |
+| **Rust** + **axum** | HTTP ve WebSocket sunucusu (aynı port) |
 | **SQLite 3** | Tek kaynak veritabanı (6236 ayet, 1651 kök, FK kısıtlamaları, WAL modu, otomatik audit trail) |
-| **pywebview** | Native masaüstü penceresi (WebView2) |
-| **cx_Freeze** | MSI paketleme (server + client) |
-| **hashlib** (SHA-256) | Şifre karma + salt |
+| **Tauri 2** | Masaüstü penceresi (WebView2) ve MSI paketleme (server + terminal) |
+| **scrypt** | Şifre özeti (v1 ile aynı biçim) |
 | **Google Gemini** | AI metin analizi |
 
 ### Harici Bağımlılıklar
 
-```
-requests>=2.28.0        # HTTP istekleri
-beautifulsoup4>=4.11.0  # HTML/XML ayrıştırma
-python-dotenv>=1.0.0    # .env dosya desteği
-aiohttp>=3.8.0          # Asenkron HTTP
-pywebview>=5.0          # Masaüstü pencere
-cx_Freeze>=7.0         # MSI paketleme
-```
+Rust bağımlılıkları `Cargo.toml` dosyalarındadır (axum, tokio, rusqlite, scrypt, reqwest, tauri).
 
 ---
 

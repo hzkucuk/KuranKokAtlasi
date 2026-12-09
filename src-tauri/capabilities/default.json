@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Yerel yer tutucu sayfa",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:default"]
+}

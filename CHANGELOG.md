@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## [2.0.0] - 2026-12-11 -- Rust + Tauri
+### Degistirilen
+- Uygulama Rust ile yeniden yazildi: sunucu (axum) ve masaustu kabugu (Tauri 2). Python calisma ortami
+  yok; kurulum daha kucuk, antivirus yanlis alarmlari azalir.
+- Arayuz, API, veri klasoru (%APPDATA%\KuranKokAtlasi), kullanicilar ve sifreler, WebView2 verisi
+  (ayarlar, API anahtarlari) ve MSI yukseltme kodlari ayni: 1.5.x uzerine kurulur, hicbir sey kaybolmaz.
+- WebSocket HTTP ile ayni portta (/ws); agda yalniz bir port acmak yeter.
+- Terminal paketi kendiliginden terminal modunda acilir; ilk acilista duzenlenebilir config.json yazilir.
+### Duzeltilen
+- API anahtari denemesi gecerli anahtari da gecersiz gosteriyordu.
+- Ayet koruma isaretleri (yerel degisiklikler) calismiyordu.
+- Govdesiz rol degistirme istegi kullaniciyi sessizce izleyiciye dusuruyordu; artik 400.
+- Bos govdeyle kok sozlugu kaydi butun kokleri silebiliyordu; artik reddedilir.
+
 ## [1.5.3] - 2026-12-09 -- Acil Duzeltme: Masaustu Modu
 ### Duzeltilen
 - 1.5.1 ve 1.5.2 masaustu uygulamasi kendini web surumu saniyordu: giris ekrani, editor, notlar ve
