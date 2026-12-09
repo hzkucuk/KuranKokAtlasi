@@ -36,23 +36,44 @@ LOCALES_DIR = os.path.join(FRONTEND_DIR, 'locales')
 #  BAGLANTI YONETIMI
 # ===================================================================
 
-_conn = None
+# Her is parcacigi kendi baglantisini kullanir. Eskiden tek bir baglanti
+# butun istek is parcaciklari arasinda paylasiliyordu: bir istegin commit()'i
+# otekinin yarim kalmis yazimini da kaydedebiliyordu. SQLite (WAL) ayri
+# baglantilar arasinda kilitlemeyi kendisi yapar; busy_timeout bekletir.
+_local = threading.local()
+_schema_ready = False
+
 
 def get_db():
-    """Thread-safe tekil baglanti (check_same_thread=False ile)."""
-    global _conn
-    with _db_lock:
-        if _conn is None:
-            _conn = init_db()
-        return _conn
+    """Bu is parcacigina ait baglantiyi dondurur (ilk cagrida sema hazirlanir)."""
+    global _schema_ready
+    conn = getattr(_local, 'conn', None)
+    if conn is None:
+        with _db_lock:
+            if not _schema_ready:
+                init_db().close()
+                _schema_ready = True
+        conn = get_connection()
+        _local.conn = conn
+    return conn
 
 
 def close_db():
-    global _conn
-    with _db_lock:
-        if _conn:
-            _conn.close()
-            _conn = None
+    """Bu is parcacigininin baglantisini kapatir."""
+    conn = getattr(_local, 'conn', None)
+    if conn is not None:
+        conn.close()
+        _local.conn = None
+
+
+def backup_db(dest_path):
+    """Tutarli yedek: SQLite cevrimici yedek API'si (WAL'daki son yazilar dahil)."""
+    src = get_db()
+    dst = sqlite3.connect(dest_path)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
 
 
 # ===================================================================
@@ -606,74 +627,99 @@ def data_audit(conn=None):
 #  TAM VERI YUKLEMESI (Frontend 3D viz icin — JSON yerine)
 # ===================================================================
 
-def get_full_data(conn=None):
-    """Frontend processData() icin tam veri. quran_data.json yerine."""
-    db = conn or get_db()
+def _db_signature():
+    """Veritabani dosyalarinin degisim imzasi: her commit WAL'i degistirir."""
+    sig = []
+    for suffix in ('', '-wal'):
+        try:
+            st = os.stat(DB_PATH + suffix)
+            sig.append((st.st_mtime_ns, st.st_size))
+        except OSError:
+            sig.append(None)
+    return tuple(sig)
+
+
+_full_cache = {}
+_full_cache_lock = threading.Lock()
+
+
+def _cached(name, builder, conn):
+    """Ayni veritabani durumu icin sonucu bir kez uretir (yalniz paylasilan baglantida)."""
+    if conn is not None:
+        return builder(conn)
+    sig = _db_signature()
+    with _full_cache_lock:
+        hit = _full_cache.get(name)
+        if hit and hit[0] == sig:
+            return hit[1]
+    value = builder(get_db())
+    with _full_cache_lock:
+        _full_cache[name] = (sig, value)
+    return value
+
+
+def _json_or_none(text):
+    try:
+        return json.loads(text)
+    except Exception:
+        return None
+
+
+def _build_full_data(db):
+    roots_by_verse = {}
+    for row in db.execute("SELECT verse_id, root FROM verse_roots ORDER BY verse_id, position"):
+        roots_by_verse.setdefault(row['verse_id'], []).append(row['root'])
     nodes = []
-    verses = db.execute(
-        "SELECT * FROM verses ORDER BY sure_no, ayet_no"
-    ).fetchall()
-    for v in verses:
+    for v in db.execute("SELECT * FROM verses ORDER BY sure_no, ayet_no"):
         node = {
             'id': v['id'],
             'surah': v['surah'] or '',
             'text': v['ayet'],
             'translation': v['meal'] or '',
+            'roots': roots_by_verse.get(v['id']),
         }
-        roots = db.execute(
-            "SELECT root FROM verse_roots WHERE verse_id=? ORDER BY position",
-            (v['id'],)
-        ).fetchall()
-        node['roots'] = [r['root'] for r in roots] if roots else None
         if v['dipnot']:
             node['dipnot'] = v['dipnot']
-        if v['dipnot_parsed']:
-            try:
-                node['dipnot_parsed'] = json.loads(v['dipnot_parsed'])
-            except Exception:
-                pass
-        if v['mapping_data']:
-            try:
-                node['mapping_data'] = json.loads(v['mapping_data'])
-            except Exception:
-                pass
-        if v['tefsir_popup']:
-            try:
-                node['tefsir_popup'] = json.loads(v['tefsir_popup'])
-            except Exception:
-                pass
+        for field in ('dipnot_parsed', 'mapping_data', 'tefsir_popup'):
+            if v[field]:
+                parsed = _json_or_none(v[field])
+                if parsed is not None:
+                    node[field] = parsed
         if v['audio']:
             node['audio'] = v['audio']
         nodes.append(node)
     return {'nodes': nodes}
 
 
-def get_full_roots(conn=None):
-    """Frontend rootDictionary icin tam veri. quran_roots.json yerine."""
-    db = conn or get_db()
+def _build_full_roots(db):
+    derived_by_root = {}
+    for d in db.execute("SELECT root, word, meaning_tr FROM derived_words ORDER BY rowid"):
+        derived_by_root.setdefault(d['root'], []).append({'word': d['word'], 'meaning': d['meaning_tr']})
+    ayahs_by_root = {}
+    for a in db.execute("SELECT root, verse_id FROM verse_roots ORDER BY root, verse_id"):
+        ayahs_by_root.setdefault(a['root'], []).append(a['verse_id'])
     result = {}
-    roots = db.execute("SELECT * FROM roots ORDER BY root").fetchall()
-    for r in roots:
-        entry = {
+    for r in db.execute("SELECT * FROM roots ORDER BY root"):
+        ayahs = ayahs_by_root.get(r['root'], [])
+        result[r['root']] = {
             'meaning': r['meaning_tr'],
             'meaning_ar': r['meaning_ar'] or '',
             'pronunciation': r['pronunciation'] or '',
+            'derived': derived_by_root.get(r['root'], []),
+            'ayahs': ayahs,
+            'count': len(ayahs),
         }
-        derived = db.execute(
-            "SELECT word, meaning_tr FROM derived_words WHERE root=?",
-            (r['root'],)
-        ).fetchall()
-        entry['derived'] = [
-            {'word': d['word'], 'meaning': d['meaning_tr']} for d in derived
-        ] if derived else []
-        ayahs = db.execute(
-            "SELECT verse_id FROM verse_roots WHERE root=? ORDER BY verse_id",
-            (r['root'],)
-        ).fetchall()
-        entry['ayahs'] = [a['verse_id'] for a in ayahs]
-        entry['count'] = len(ayahs)
-        result[r['root']] = entry
     return result
+
+
+def get_full_data(conn=None):
+    """Frontend processData() icin tam veri. 2 sorgu; degismeyen veritabaninda onbellekten."""
+    return _cached('data', _build_full_data, conn)
+
+
+def get_full_roots(conn=None):
+    """Frontend rootDictionary icin tam veri. 3 sorgu; degismeyen veritabaninda onbellekten."""
+    return _cached('roots', _build_full_roots, conn)
 
 
 # ===================================================================

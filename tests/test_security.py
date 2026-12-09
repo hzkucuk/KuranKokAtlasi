@@ -137,3 +137,17 @@ def test_windows_reserved_and_nfd_names(app):
     assert app._safe_name('CON.json') is None and app._safe_name('com1.json') is None
     nfd = unicodedata.normalize('NFD', 'düzenlenmiş.json')
     assert app._safe_name(nfd) == unicodedata.normalize('NFC', nfd)
+
+
+def test_large_json_is_gzipped(app, server, monkeypatch):
+    import gzip as _gz
+    import json as _json
+    import urllib.request
+    monkeypatch.setattr(app, '_HAS_DB', True)
+    tok = login(server)['token']
+    req = urllib.request.Request(server + '/api/db/data',
+                                 headers={'Authorization': f'Bearer {tok}', 'Accept-Encoding': 'gzip'})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        assert r.headers.get('Content-Encoding') == 'gzip'
+        data = _json.loads(_gz.decompress(r.read()))
+    assert len(data['nodes']) == 6236

@@ -396,7 +396,8 @@ def parse_surah_page(html, sure_no):
 # DB islemleri
 # ---------------------------------------------------------------------------
 def get_db():
-    db = sqlite3.connect(DB_PATH)
+    db = sqlite3.connect(DB_PATH, timeout=10)
+    db.execute("PRAGMA busy_timeout=10000")
     db.execute("PRAGMA journal_mode=WAL")
     db.execute("PRAGMA foreign_keys=ON")
     return db

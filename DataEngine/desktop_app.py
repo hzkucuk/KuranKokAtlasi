@@ -9,6 +9,7 @@ import json
 import base64
 import urllib.parse
 import socket
+import gzip
 import hashlib
 import re
 import unicodedata
@@ -947,9 +948,17 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             return None
 
     def _json_response(self, data, code=200):
-        body = json.dumps(data, ensure_ascii=False).encode('utf-8')
+        body = json.dumps(data, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+        gz = (len(body) > 32 * 1024 and
+              'gzip' in self.headers.get('Accept-Encoding', '').lower())
+        if gz:
+            body = gzip.compress(body, compresslevel=5)
         self.send_response(code)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
+        if gz:
+            self.send_header('Content-Encoding', 'gzip')
+            self.send_header('Vary', 'Accept-Encoding')
+        self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
@@ -2107,7 +2116,9 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
             ts = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
             backup_name = f'quran_backup_{ts}.db'
             backup_path = os.path.join(backup_dir, backup_name)
-            shutil.copy2(_dbp, backup_path)
+            if not _HAS_DB:
+                raise RuntimeError('Veritabani modulu yuklu degil')
+            quran_db.backup_db(backup_path)
             size = os.path.getsize(backup_path)
             log_system.info('DB yedegi olusturuldu', user=session['username'],
                             backup=backup_name, size=size)
