@@ -7,6 +7,7 @@
 
 pub mod migrations;
 pub mod read;
+pub mod write;
 
 use parking_lot::Mutex;
 use rusqlite::{Connection, OpenFlags};

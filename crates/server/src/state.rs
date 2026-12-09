@@ -13,6 +13,7 @@ pub struct AppState {
     /// Acilamadiysa None: /api/db/* 503 doner (v1 'SQLite modulu yuklu degil').
     pub db: Option<Db>,
     pub auth: Auth,
+    pub ws: crate::ws::Hub,
     /// Gercekten baglanilan port (auto_port ile config'tekinden farkli olabilir).
     port: AtomicU16,
 }
@@ -33,7 +34,7 @@ impl AppState {
             }
         };
         let auth = Auth::new(paths.users_file());
-        Arc::new(Self { cfg, paths, hosts, db, auth, port })
+        Arc::new(Self { cfg, paths, hosts, db, auth, ws: Default::default(), port })
     }
 
     pub fn port(&self) -> u16 {

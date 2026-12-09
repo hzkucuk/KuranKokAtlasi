@@ -13,6 +13,7 @@ pub mod logging;
 pub mod paths;
 pub mod state;
 pub mod util;
+pub mod ws;
 
 use axum::{
     body::Body,
@@ -54,6 +55,7 @@ pub fn router(state: Shared) -> Router {
     let static_files = ServeDir::new(&state.paths.web_root).append_index_html_on_directories(true);
     Router::new()
         .merge(api::routes())
+        .merge(ws::routes())
         .fallback_service(static_files)
         .layer(middleware::from_fn_with_state(state.clone(), guard))
         .with_state(state)

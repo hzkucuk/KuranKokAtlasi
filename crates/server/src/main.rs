@@ -13,7 +13,7 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 async fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let data_dir = arg(&args, "--data-dir").map(PathBuf::from).unwrap_or_else(paths::default_data_dir);
-    let _log = kka_server::logging::init(&data_dir.join("logs"));
+    kka_server::logging::init(&data_dir.join("logs"));
     let web_root = arg(&args, "--web-root").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("Frontend"));
     let p = paths::AppPaths::new(data_dir, web_root);
     p.ensure_db(arg(&args, "--bundled-db").map(PathBuf::from).as_deref())?;

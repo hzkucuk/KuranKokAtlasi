@@ -35,7 +35,6 @@ const PYWEBVIEW_SHIM: &str = r#"
 pub struct Ctx {
     pub paths: paths::AppPaths,
     pub mode: RunMode,
-    _log: Option<tracing_appender::non_blocking::WorkerGuard>,
 }
 
 fn resource(app: &tauri::App, rel: &str) -> Option<PathBuf> {
@@ -49,7 +48,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![bridge::save_file, bridge::save_lang_pref, bridge::do_update])
         .setup(move |app| {
             let data_dir = paths::default_data_dir();
-            let log_guard = kka_server::logging::init(&data_dir.join("logs"));
+            kka_server::logging::init(&data_dir.join("logs"));
             // Gelistirmede (kaynak klasoru yokken) calisma klasorundeki Frontend/ kullanilir.
             let web_root = resource(app, "Frontend").unwrap_or_else(|| PathBuf::from("Frontend"));
             let bundled_db = resource(app, "quran.db").or_else(|| Some(PathBuf::from("DataEngine/quran.db")));
@@ -118,7 +117,7 @@ pub fn run() {
             }
             builder.build()?;
 
-            app.manage(Ctx { paths: p, mode, _log: log_guard });
+            app.manage(Ctx { paths: p, mode });
             Ok(())
         })
         .run(tauri::generate_context!())

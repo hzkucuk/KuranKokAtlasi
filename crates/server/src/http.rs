@@ -28,6 +28,10 @@ impl Json {
     pub fn ok<T: Serialize>(data: &T) -> Self {
         Self::new(StatusCode::OK, data)
     }
+    pub fn with_status(mut self, status: StatusCode) -> Self {
+        self.status = status;
+        self
+    }
     pub fn from_bytes(status: StatusCode, body: Vec<u8>) -> Self {
         Self { status, body }
     }

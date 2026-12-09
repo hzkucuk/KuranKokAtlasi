@@ -141,13 +141,86 @@ CASES = [
     ('DELETE', '/api/auth/user/yeni', None, 'admin'),
     ('POST', '/api/auth/change-password', {'oldPassword': 'x', 'newPassword': 'yeni-parola-99'}, 'viewer1'),
     ('POST', '/api/auth/change-password', {'oldPassword': 'izleyici-parola-1', 'newPassword': 'admin123'}, 'viewer1'),
+    # notlar
+    ('GET', '/api/notes', None, 'editor1'),
+    ('POST', '/api/notes', None, 'editor1'),
+    ('POST', '/api/notes', [{'id': 'n1', 'title': 'Kök', 'updated': 1}, {'id': 'n2', 'title': 'b'}], 'editor1'),
+    ('GET', '/api/notes', None, 'editor1'),
+    ('DELETE', '/api/note/n1', None, 'editor1'),
+    ('GET', '/api/notes', None, 'editor1'),
+    ('GET', '/api/notes', None, 'viewer1'),
+    # veri setleri
+    ('GET', '/api/datasets', None, 'viewer1'),
+    ('POST', '/api/dataset/deneme.json', {'nodes': [{'id': '1:1'}]}, 'viewer1'),
+    ('POST', '/api/dataset/deneme.json', {'nodes': [{'id': '1:1'}]}, 'editor1'),
+    ('POST', '/api/dataset/deneme.json', {'nodes': [{'id': '1:1'}, {'id': '1:2'}], 'x': 1}, 'editor1'),
+    ('POST', '/api/dataset/k%C3%B6k%20listesi.json', {'nodes': []}, 'editor1'),
+    ('POST', '/api/dataset/..%2Fusers.json', {'nodes': []}, 'editor1'),
+    ('POST', '/api/dataset/x.txt', {'nodes': []}, 'editor1'),
+    ('GET', '/api/dataset/deneme.json', None, 'viewer1'),
+    ('GET', '/api/dataset/yok.json', None, 'viewer1'),
+    ('GET', '/api/datasets', None, 'viewer1'),
+    ('POST', '/api/dataset-rename', {'oldName': 'deneme.json', 'newName': 'yeni'}, 'viewer1'),
+    ('POST', '/api/dataset-rename', {'oldName': 'deneme.json', 'newName': 'yeni'}, 'editor1'),
+    ('POST', '/api/dataset-rename', {'oldName': 'deneme.json', 'newName': 'yeni'}, 'editor1'),
+    ('POST', '/api/dataset-duplicate', {'sourceName': 'yeni.json', 'newName': 'kopya.json'}, 'editor1'),
+    ('POST', '/api/dataset-duplicate', {'sourceName': 'yeni.json', 'newName': 'kopya.json'}, 'editor1'),
+    ('GET', '/api/download/kopya.json', None, 'viewer1'),
+    ('GET', '/api/download/kopya.json', None, None),
+    ('DELETE', '/api/dataset/kopya.json', None, 'viewer1'),
+    ('DELETE', '/api/dataset/kopya.json', None, 'editor1'),
+    ('DELETE', '/api/dataset/hic-yok.json', None, 'editor1'),
+    ('GET', '/api/datasets', None, 'viewer1'),
+    ('GET', '/api/locales', None, 'viewer1'),
+    ('GET', '/api/locale/yok.json', None, 'viewer1'),
+    # DB duzenleyici
+    ('PUT', '/api/db/verse/1:1', {'meal': 'yeni meal'}, 'viewer1'),
+    ('PUT', '/api/db/verse/1:1', None, 'editor1'),
+    ('PUT', '/api/db/verse/1:1', {'meal': 'yeni meal', 'dipnot': ''}, 'editor1'),
+    ('PUT', '/api/db/verse/999:1', {'meal': 'x'}, 'editor1'),
+    ('GET', '/api/db/verses?search=yeni%20meal', None, 'viewer1'),
+    ('POST', '/api/db/root', {'root': 'زءز', 'meaning_tr': 'deneme'}, 'editor1'),
+    ('POST', '/api/db/root', {'meaning_tr': 'x'}, 'admin'),
+    ('POST', '/api/db/root', {'root': 'زءز', 'meaning_tr': 'deneme'}, 'admin'),
+    ('POST', '/api/db/root', {'root': 'زءز', 'meaning_tr': 'deneme'}, 'admin'),
+    ('PUT', '/api/db/root/%D8%B2%D8%A1%D8%B2', {'meaning_tr': 'degisti'}, 'admin'),
+    ('PUT', '/api/db/root/%D8%B2%D8%A1%D8%B2', {'x': 1}, 'admin'),
+    ('PUT', '/api/db/root/yok', {'meaning_tr': 'x'}, 'admin'),
+    ('GET', '/api/db/root/%D8%B2%D8%A1%D8%B2', None, 'viewer1'),
+    ('PUT', '/api/db/verse/1:1/roots', {'roots': ['زءز', '', 'yok']}, 'admin'),
+    ('PUT', '/api/db/verse/1:1/roots', {'x': 1}, 'admin'),
+    ('PUT', '/api/db/verse/1:1/roots', {'roots': ['زءز']}, 'editor1'),
+    ('PUT', '/api/db/verse/1:1/roots', {'roots': ['زءز']}, 'admin'),
+    ('DELETE', '/api/db/root/%D8%B2%D8%A1%D8%B2', None, 'admin'),
+    ('GET', '/api/db/verses?search=yeni%20meal', None, 'viewer1'),
+    ('GET', '/api/db/stats', None, 'viewer1'),
+    ('GET', '/api/db/changelog?limit=30', None, 'admin'),
+    ('GET', '/api/db/changelog?table=verses&search=meal', None, 'admin'),
+    ('GET', '/api/db/audit', None, 'viewer1'),
+    # sistem
+    ('GET', '/api/online-users', None, 'viewer1'),
+    ('GET', '/api/logs', None, 'editor1'),
+    ('GET', '/api/info', None, None),
 ]
+
+# Zamana/makineye bagli alanlar: yalniz varligi karsilastirilir.
+IGNORE = {'timestamp', 'modifiedAt', 'modified', 'date', 'connected_at', 'logDir', 'changed_at', 'port', 'wsPort', 'url'}
 
 
 def diff(a, b, path='$'):
     if type(a) is not type(b):
         return f'{path}: tur {type(a).__name__} != {type(b).__name__}'
     if isinstance(a, list):
+        if len(a) == len(b) and a and all(isinstance(x, tuple) and len(x) == 2 and isinstance(x[0], str) for x in a + b):
+            for (ka, va), (kb, vb) in zip(a, b):
+                if ka != kb:
+                    return f'{path}: anahtar {ka!r} != {kb!r}'
+                if ka in IGNORE:
+                    continue
+                d = diff(va, vb, f'{path}.{ka}')
+                if d:
+                    return d
+            return None
         if len(a) != len(b):
             return f'{path}: uzunluk {len(a)} != {len(b)}'
         for i, (x, y) in enumerate(zip(a, b)):
