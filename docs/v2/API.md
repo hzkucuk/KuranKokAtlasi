@@ -919,3 +919,14 @@ Keep for parity or fix (both low-risk). Recommend fix: 404 for unknown root; 400
 
 Not HTTP (desktop bridge, `ApiKeyBridge`, pywebview `js_api`; PLAN.md maps them to Tauri commands): `save_file`,
 `stop_besmele`, `list_locales`, `save_lang_pref`, `check_update`, `do_update`, `create_backup`.
+
+### 5.5 Hardening in v2 (deliberate deviations, from the code review)
+- POST/PUT/DELETE with an `Origin` header whose host is not in the Host allow-list -> `403` (stops other
+  web pages in a browser on the server PC from locking out logins or writing). Requests without `Origin` pass.
+- POST/PUT/DELETE without a valid session and a body over 64 KB -> `413` before the body is read.
+- `/api/db/data` and `/api/db/roots-dict` keep the gzip bytes in the cache next to the JSON.
+- `GET /api/db/export` writes under `<data dir>/export/` and the legacy locale files live in
+  `<data dir>/locales/`: the install folder (Program Files) is not writable.
+- `POST /api/roots` with an empty object -> `400` (v1 deleted every root).
+- Sync: a page URL suggested by the AI fallback must be https on the same site; pages are capped at 20 MB.
+- Usernames from failed logins are written to `auth.log` with control characters escaped (no forged lines).

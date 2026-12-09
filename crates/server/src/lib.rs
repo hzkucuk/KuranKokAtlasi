@@ -67,6 +67,23 @@ pub async fn serve(listener: TcpListener, state: Shared) -> std::io::Result<()> 
     axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await
 }
 
+const UNAUTH_BODY_MAX: u64 = 64 * 1024;
+
+fn is_write(m: &Method) -> bool {
+    *m == Method::POST || *m == Method::PUT || *m == Method::DELETE
+}
+
+fn body_len(h: &axum::http::HeaderMap) -> u64 {
+    h.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()).and_then(|s| s.trim().parse().ok()).unwrap_or(0)
+}
+
+/// Origin yoksa (tarayici disi istemci) ya da izinli bir adresse kabul.
+fn origin_ok(state: &Shared, h: &axum::http::HeaderMap) -> bool {
+    let Some(o) = h.get(header::ORIGIN).and_then(|v| v.to_str().ok()) else { return true };
+    let Some(rest) = o.strip_prefix("http://").or_else(|| o.strip_prefix("https://")) else { return false };
+    state.hosts.host_allowed(rest)
+}
+
 /// Her istek: Host izin listesi (421), OPTIONS (204), bilinmeyen yazma yollari (404),
 /// ortak basliklar (no-store, nosniff).
 async fn guard(State(state): State<Shared>, ConnectInfo(_peer): ConnectInfo<SocketAddr>, req: Request, next: Next) -> Response {
@@ -79,6 +96,13 @@ async fn guard(State(state): State<Shared>, ConnectInfo(_peer): ConnectInfo<Sock
     let mut res = if !state.hosts.host_allowed(&host) {
         tracing::warn!(host = %host, "Gecersiz Host basligi reddedildi");
         (StatusCode::MISDIRECTED_REQUEST, "Misdirected Request").into_response()
+    } else if is_write(req.method()) && !origin_ok(&state, req.headers()) {
+        // Baska bir sitenin tarayicidan gonderdigi istek (CSRF; ornegin giris kilitleme).
+        tracing::warn!(target: "system", "Yabanci Origin reddedildi");
+        (StatusCode::FORBIDDEN, "Forbidden").into_response()
+    } else if is_write(req.method()) && body_len(req.headers()) > UNAUTH_BODY_MAX && state.auth.from_headers(req.headers()).is_none() {
+        // Oturumsuz istekte buyuk govde okunmaz (giris icin birkac KB yeter).
+        http::error(StatusCode::PAYLOAD_TOO_LARGE, "İstek çok büyük").into_response()
     } else if req.method() == Method::OPTIONS {
         let mut r = Response::new(Body::empty());
         *r.status_mut() = StatusCode::NO_CONTENT;

@@ -45,8 +45,7 @@ fn int_or_500(q: &HashMap<String, String>, key: &str, default: i64) -> Result<i6
 
 async fn data(State(st): State<Shared>, h: HeaderMap) -> Response {
     with_db(&st, |db| {
-        let b = db.cached_json("data", read::full_data).map_err(server_error)?;
-        Ok(Json::from_bytes(StatusCode::OK, b.as_ref().clone()))
+        Ok(Json::cached(db.cached_json("data", read::full_data).map_err(server_error)?))
     })
     .await
     .finish(&h)
@@ -54,8 +53,7 @@ async fn data(State(st): State<Shared>, h: HeaderMap) -> Response {
 
 async fn roots_dict(State(st): State<Shared>, h: HeaderMap) -> Response {
     with_db(&st, |db| {
-        let b = db.cached_json("roots", read::full_roots).map_err(server_error)?;
-        Ok(Json::from_bytes(StatusCode::OK, b.as_ref().clone()))
+        Ok(Json::cached(db.cached_json("roots", read::full_roots).map_err(server_error)?))
     })
     .await
     .finish(&h)

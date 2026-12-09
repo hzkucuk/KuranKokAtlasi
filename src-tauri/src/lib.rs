@@ -120,7 +120,11 @@ pub fn run() {
                 CapabilityBuilder::new("arayuz")
                     .window("main")
                     .remote(format!("{origin}/*"))
-                    .permission("core:default"),
+                    .permission("core:default")
+                    .permission("dialog:default")
+                    .permission("allow-save-file")
+                    .permission("allow-save-lang-pref")
+                    .permission("allow-do-update"),
             )?;
 
             let title = if mode == RunMode::Client { format!("{TITLE} (Terminal)") } else { TITLE.to_string() };

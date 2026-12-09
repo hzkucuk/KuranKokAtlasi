@@ -300,8 +300,10 @@ impl Auth {
 
     /// Giris (bloklayan: scrypt). Cagiran `verify_slots` iznini almis olmali.
     pub fn login(&self, ip: IpAddr, username: &str, password: &str) -> Result<LoginOk, LoginError> {
+        // Gunluge yazilan ad: sinirli uzunluk, denetim karakterleri kacisli (sahte satir olmasin).
+        let shown: String = username.chars().take(64).map(|c| if c.is_control() { c.escape_default().to_string() } else { c.to_string() }).collect();
         if self.blocked(ip, username) {
-            tracing::warn!(target: "auth", user = username, %ip, "Giris gecici olarak engellendi");
+            tracing::warn!(target: "auth", user = %shown, %ip, "Giris gecici olarak engellendi");
             return Err(LoginError::Blocked);
         }
         let users = self.load_users();
@@ -310,7 +312,7 @@ impl Auth {
         let ok = verify_pw(password, user.unwrap_or(&dummy_user()));
         let Some(user) = user.filter(|_| ok) else {
             self.fails.lock().entry((ip, lower)).or_default().push(Instant::now());
-            tracing::warn!(target: "auth", user = username, %ip, "Basarisiz giris");
+            tracing::warn!(target: "auth", user = %shown, %ip, "Basarisiz giris");
             return Err(LoginError::BadCredentials);
         };
         let canonical = user.get("username").and_then(Value::as_str).unwrap_or("").to_string();

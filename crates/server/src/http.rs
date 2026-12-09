@@ -2,7 +2,7 @@
 //! 32 KB ustunde istemci kabul ediyorsa gzip, Content-Length.
 
 use axum::{
-    body::Body,
+    body::{Body, Bytes},
     http::{header, HeaderMap, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
 };
@@ -17,13 +17,22 @@ const GZIP_MIN: usize = 32 * 1024;
 /// `finish` icinde verilir (axum katmani yerine burada, v1'in esigiyle ayni).
 pub struct Json {
     pub status: StatusCode,
-    pub body: Vec<u8>,
+    pub body: Bytes,
+    /// Onceden sikistirilmis govde (onbellekteki buyuk yanitlar).
+    pub gz: Option<Bytes>,
+}
+
+/// gzip (seviye 5, v1 ile ayni).
+pub fn gzip(raw: &[u8]) -> Option<Vec<u8>> {
+    let mut enc = GzEncoder::new(Vec::with_capacity(raw.len() / 4), Compression::new(5));
+    enc.write_all(raw).ok()?;
+    enc.finish().ok()
 }
 
 impl Json {
     pub fn new<T: Serialize>(status: StatusCode, data: &T) -> Self {
         let body = serde_json::to_vec(data).unwrap_or_else(|_| b"{}".to_vec());
-        Self { status, body }
+        Self { status, body: body.into(), gz: None }
     }
     pub fn ok<T: Serialize>(data: &T) -> Self {
         Self::new(StatusCode::OK, data)
@@ -33,7 +42,10 @@ impl Json {
         self
     }
     pub fn from_bytes(status: StatusCode, body: Vec<u8>) -> Self {
-        Self { status, body }
+        Self { status, body: body.into(), gz: None }
+    }
+    pub fn cached(c: crate::db::Cached) -> Self {
+        Self { status: StatusCode::OK, body: c.raw, gz: c.gz }
     }
 
     pub fn finish(self, req_headers: &HeaderMap) -> Response {
@@ -42,15 +54,14 @@ impl Json {
             .and_then(|v| v.to_str().ok())
             .map(|s| s.to_ascii_lowercase().contains("gzip"))
             .unwrap_or(false);
-        let (body, gz) = if self.body.len() > GZIP_MIN && wants_gzip {
-            let mut enc = GzEncoder::new(Vec::with_capacity(self.body.len() / 4), Compression::new(5));
-            let _ = enc.write_all(&self.body);
-            match enc.finish() {
-                Ok(b) => (b, true),
-                Err(_) => (self.body, false),
-            }
-        } else {
-            (self.body, false)
+        let big = self.body.len() > GZIP_MIN && wants_gzip;
+        let (body, gz) = match (big, self.gz) {
+            (false, _) => (self.body, false),
+            (true, Some(g)) => (g, true),
+            (true, None) => match gzip(&self.body) {
+                Some(g) => (Bytes::from(g), true),
+                None => (self.body, false),
+            },
         };
         let mut res = Response::new(Body::from(body));
         *res.status_mut() = self.status;

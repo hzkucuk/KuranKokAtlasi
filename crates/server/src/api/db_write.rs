@@ -125,7 +125,8 @@ async fn export(State(st): State<Shared>, h: HeaderMap) -> Response {
         Ok(s) => s,
         Err(j) => return j.finish(&h),
     };
-    let web_root = st.paths.web_root.clone();
+    // Kurulum klasoru (Program Files) yazilamaz; disa aktarim kullanici klasorune gider.
+    let web_root = st.paths.data_dir.join("export");
     run(&st, &h, move |db| {
         let mut out = None;
         db.with(|c| {

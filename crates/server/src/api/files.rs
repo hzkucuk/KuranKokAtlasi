@@ -369,8 +369,9 @@ async fn download(State(st): State<Shared>, h: HeaderMap, uri: Uri) -> Response 
 
 // ---------------------------------------------------------------- eski dil dosyalari (Frontend/locales)
 
+/// Kurulum klasoru yazilamadigi icin kullanici klasorunde (v1 yedegi de "locales"i buradan alir).
 fn locales_dir(st: &Shared) -> PathBuf {
-    st.paths.web_root.join("locales")
+    st.paths.data_dir.join("locales")
 }
 
 async fn list_locales(State(st): State<Shared>, h: HeaderMap) -> Response {

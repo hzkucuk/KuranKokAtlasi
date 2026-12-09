@@ -13,13 +13,19 @@ use parking_lot::Mutex;
 use rusqlite::{Connection, OpenFlags};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 const SCHEMA_SQL: &str = include_str!("schema.sql");
 const POOL_MAX: usize = 8;
 
 /// Ad -> (data_version, JSON baytlari).
-type Cache = HashMap<&'static str, (i64, Arc<Vec<u8>>)>;
+type Cache = HashMap<&'static str, (i64, Cached)>;
+
+/// Onbellekteki yanit: ham JSON ve (varsa) gzip hali; kopyalamak ucuzdur.
+#[derive(Clone)]
+pub struct Cached {
+    pub raw: axum::body::Bytes,
+    pub gz: Option<axum::body::Bytes>,
+}
 
 pub type DbResult<T> = Result<T, rusqlite::Error>;
 
@@ -96,23 +102,25 @@ impl Db {
         w.as_ref().unwrap().query_row("PRAGMA data_version", [], |r| r.get(0))
     }
 
-    /// Ayni veritabani durumu icin JSON'u bir kez uretir.
+    /// Ayni veritabani durumu icin JSON'u (ve gzip halini) bir kez uretir.
     pub fn cached_json(
         &self,
         name: &'static str,
         build: impl FnOnce(&Connection) -> DbResult<serde_json::Value>,
-    ) -> DbResult<Arc<Vec<u8>>> {
+    ) -> DbResult<Cached> {
         // Once havuz baglantisi (ilk acilista sema yazabilir), sonra imza.
         let sig = self.data_version()?;
-        if let Some((s, bytes)) = self.cache.lock().get(name) {
+        if let Some((s, c)) = self.cache.lock().get(name) {
             if *s == sig {
-                return Ok(bytes.clone());
+                return Ok(c.clone());
             }
         }
         let value = self.with(build)?;
-        let bytes = Arc::new(serde_json::to_vec(&value).unwrap_or_default());
-        self.cache.lock().insert(name, (sig, bytes.clone()));
-        Ok(bytes)
+        let raw = serde_json::to_vec(&value).unwrap_or_default();
+        let gz = crate::http::gzip(&raw);
+        let c = Cached { raw: raw.into(), gz: gz.map(Into::into) };
+        self.cache.lock().insert(name, (sig, c.clone()));
+        Ok(c)
     }
 
     /// Bu surecteki bir yazmadan sonra onbellegi hemen bosaltir (data_version
@@ -207,11 +215,11 @@ mod tests {
         let mut calls = 0;
         let a = db.cached_json("t", |_| { calls += 1; Ok(serde_json::json!(1)) }).unwrap();
         let b = db.cached_json("t", |_| { calls += 1; Ok(serde_json::json!(2)) }).unwrap();
-        assert_eq!(a, b);
+        assert_eq!(a.raw, b.raw);
         let other = Connection::open(db.path()).unwrap();
         other.execute_batch("CREATE TABLE IF NOT EXISTS _t(x); INSERT INTO _t VALUES (1);").unwrap();
         let c = db.cached_json("t", |_| Ok(serde_json::json!(3))).unwrap();
-        assert_eq!(&c[..], b"3");
+        assert_eq!(&c.raw[..], b"3");
         assert_eq!(calls, 1);
     }
 }

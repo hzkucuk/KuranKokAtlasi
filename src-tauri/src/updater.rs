@@ -66,7 +66,12 @@ fn parse_checksums(text: &str) -> Vec<(String, String)> {
 }
 
 fn client() -> reqwest::Result<reqwest::Client> {
-    reqwest::Client::builder().user_agent(UA).timeout(std::time::Duration::from_secs(120)).build()
+    // Toplam sure siniri yok (yavas baglantida buyuk MSI de insin); baglanti ve okuma ayri sinirli.
+    reqwest::Client::builder()
+        .user_agent(UA)
+        .connect_timeout(std::time::Duration::from_secs(30))
+        .read_timeout(std::time::Duration::from_secs(60))
+        .build()
 }
 
 pub async fn check(mode: RunMode) -> Result<Option<Update>, String> {
@@ -195,7 +200,8 @@ fn launch_msi(msi: &Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     const DETACHED_PROCESS: u32 = 0x0000_0008;
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-    std::process::Command::new("msiexec")
+    let sys = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+    std::process::Command::new(sys.join("System32").join("msiexec.exe"))
         .arg("/i")
         .arg(msi)
         .args(["/passive", "/norestart"])

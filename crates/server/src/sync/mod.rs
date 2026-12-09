@@ -41,8 +41,17 @@ pub fn quote_slug(s: &str) -> String {
 }
 
 /// 200 ve 15000 karakterden uzunsa sayfa metni.
+const MAX_PAGE_BYTES: usize = 20 * 1024 * 1024;
+
+/// Yapay zekanin onerdigi adres yalniz https ve ayni site (alt alan adlari dahil) olabilir.
+fn allowed_url(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else { return false };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("").split(':').next().unwrap_or("").to_ascii_lowercase();
+    host == "suleymaniyevakfimeali.com" || host.ends_with(".suleymaniyevakfimeali.com")
+}
+
 async fn get_page(url: &str) -> Option<String> {
-    let resp = match client().get(url).timeout(Duration::from_secs(30)).send().await {
+    let mut resp = match client().get(url).timeout(Duration::from_secs(30)).send().await {
         Ok(r) => r,
         Err(e) => {
             tracing::warn!("Sync sayfa hatasi: {e}");
@@ -52,7 +61,13 @@ async fn get_page(url: &str) -> Option<String> {
     if resp.status() != reqwest::StatusCode::OK {
         return None;
     }
-    let bytes = resp.bytes().await.ok()?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = resp.chunk().await.ok()? {
+        if bytes.len() + chunk.len() > MAX_PAGE_BYTES {
+            return None;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
     let text = String::from_utf8_lossy(&bytes).into_owned();
     (text.chars().count() > 15000).then_some(text)
 }
@@ -70,6 +85,10 @@ pub async fn fetch_surah_page(sure_no: i64) -> Option<String> {
     let pattern = d.get("url_pattern").map(|v| v.as_str()).unwrap_or(Some(""))?;
     let new_url = pattern.replace("{domain}", domain).replace("{slug}", &quote_slug(slug));
     if !new_url.is_empty() && new_url != url {
+        if !allowed_url(&new_url) {
+            tracing::warn!(url = %new_url, "Onerilen adres site disinda, kullanilmadi");
+            return None;
+        }
         return get_page(&new_url).await;
     }
     None
