@@ -1,5 +1,6 @@
 {
   "productName": "Kuran Kok Atlasi Terminal",
+  "identifier": "com.hzkucuk.kurankokatlasi.terminal",
   "bundle": {
     "resources": {
       "../Frontend/index.html": null,

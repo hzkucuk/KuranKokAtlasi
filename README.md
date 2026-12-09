@@ -396,7 +396,7 @@ KuranKokAtlasi/
 
 | Bileşen | Minimum | Önerilen |
 |---------|---------|----------|
-| İşletim Sistemi | Windows 10 | Windows 11 |
+| İşletim Sistemi | Windows 10 / macOS 10.13 | Windows 11 / güncel macOS |
 | RAM | 4 GB | 8 GB |
 | GPU | WebGL 2.0 desteği | Ayrık GPU |
 
@@ -428,6 +428,16 @@ Varsayılan giriş: `admin / admin123` — ilk girişte şifre değiştirilir (y
 cd src-tauri
 tauri build --bundles msi                                             # Server
 KKA_CLIENT_BUILD=1 tauri build --bundles msi --config tauri.client.conf.json   # Terminal
+```
+
+**macOS (DMG):** Mac'te yerel olarak derlenir, Developer ID ile imzalanır ve noter onayı alır (Apple Silicon + Intel tek paket). Uygulama içi güncelleme yalnız Windows'tadır; macOS'ta yeni DMG elle indirilir. Veriler `~/Library/Application Support/KuranKokAtlasi` altındadır.
+
+```bash
+cd src-tauri
+export APPLE_SIGNING_IDENTITY="Developer ID Application: …"
+tauri build --target universal-apple-darwin --bundles dmg                                             # Server
+KKA_CLIENT_BUILD=1 tauri build --target universal-apple-darwin --bundles dmg --config tauri.client.conf.json   # Terminal
+xcrun notarytool submit <dmg> --keychain-profile <profil> --wait && xcrun stapler staple <dmg>
 ```
 
 | Bileşen | Dahil mi? |
