@@ -1,5 +1,7 @@
-var warpTo = (node) => {
+// quiet: açılışta / yerleşim değişiminde parlamasız, yumuşak uçuş (ışık hızı efekti yok)
+var warpTo = (node, quiet) => {
     if(!node) return;
+    warpQuiet = !!quiet;
     hideTooltip();
     warpActive = true; warpProgress = 0; warpDrift = false; controls.enabled = false;
     warpStart.copy(camera.position); warpTarget.set(node.x, node.y, node.z);
@@ -99,7 +101,7 @@ var animate = (now) => {
             fov = 58 + Math.pow(t, 0.5) * 26;
             cp = -0.015 + 0.06 * t * t;
             blur = 0.12 + 0.88 * Math.pow(t, 0.5);
-            flash = Math.sin(t * Math.PI) * 0.9;
+            flash = Math.sin(t * Math.PI) * 0.35;
             swirl = 0.2 * t;
             warpShakeX = (Math.sin(t * 71.0) * 0.6 + Math.sin(t * 130.0) * 0.4) * (1.0 - t) * 260;
             warpShakeY = (Math.cos(t * 89.0) * 0.5 + Math.cos(t * 110.0) * 0.4) * (1.0 - t) * 170;
@@ -110,7 +112,7 @@ var animate = (now) => {
             fov = 84 - 4 * Math.sin(t * Math.PI);
             cp = 0.045 + 0.925 * sm(t);
             blur = 1;
-            tunnel = sm(t * 4) * (1 - sm((t - 0.8) * 5)) * 0.35;
+            tunnel = sm(t * 4) * (1 - sm((t - 0.8) * 5)) * 0.22;
             swirl = 0.2;
         } else if (T < T4) {
             warpPhase = 4;
@@ -119,7 +121,7 @@ var animate = (now) => {
             fov = 80 - sm(t) * 21;
             cp = 0.97 + 0.03 * sm(t);
             blur = 1 - t * 0.9;
-            flash = Math.sin(t * Math.PI) * 0.7;
+            flash = Math.sin(t * Math.PI) * 0.25;
             swirl = 0.2 * (1 - t);
         } else {
             warpPhase = 5;
@@ -130,6 +132,15 @@ var animate = (now) => {
             blur = 0.1 * (1 - t);
         }
 
+        if (warpQuiet) {
+            // Sessiz uçuş: çizgi, bulanıklık, parlama, sarsıntı yok; FOV sabit
+            spd = 0; blur = 0; flash = 0; tunnel = 0; swirl = 0; fov = 65;
+            warpShakeX = 0; warpShakeY = 0;
+            var q = Math.min(T / T4, 1);
+            cp = q * q * (3 - 2 * q);
+            if (T >= T4) { cp = 1; }
+            over = 0;
+        }
         warpSpeed = 1 + spd * 350;
         if (warpMesh) {
             warpMesh.visible = spd > 0.001;
@@ -159,8 +170,8 @@ var animate = (now) => {
         camera.position.y += warpShakeY;
         controls.target.copy(warpTarget);
 
-        if (T >= T5) {
-            warpActive = false; warpPhase = 0; controls.enabled = true;
+        if (T >= T5 || (warpQuiet && T >= T4)) {
+            warpActive = false; warpQuiet = false; warpPhase = 0; controls.enabled = true;
             if (warpPendingHud) { var _n = warpPendingHud; warpPendingHud = null; showHUD(_n); }
             warpShakeX = 0; warpShakeY = 0;
             camera.position.copy(warpEnd);

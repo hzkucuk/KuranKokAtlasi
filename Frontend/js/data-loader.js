@@ -591,7 +591,7 @@ var processData = (data) => {
             var lastId = null;
             try { lastId = localStorage.getItem('sgx_last_node'); } catch(e) {}
             var target = lastId ? nodes.find(n => n.id === lastId) : null;
-            warpTo(target || nodes[0]);
+            warpTo(target || nodes[0], true);   // açılış/yerleşim: parlamasız uçuş
         }
     }, 100);
 };
@@ -655,7 +655,7 @@ var galaxyParticleVS = `
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_PointSize = clamp(4.5e7 * (0.4 + aSeed * 0.8) / max(-mv.z, 1.0), 1.0, 5.0);
         vColor = aColor;
-        vAlpha = 0.6 + 0.4 * sin(uTime * 0.8 + aSeed * 40.0);
+        vAlpha = 0.85 + 0.15 * sin(uTime * 0.5 + aSeed * 40.0);
         gl_Position = projectionMatrix * mv;
         #include <logdepthbuf_vertex>
     }

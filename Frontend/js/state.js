@@ -68,6 +68,7 @@ var warpTarget = new THREE.Vector3();
 var warpMesh = null;
 var warpBg = null;
 var warpBlurPass = null;
+var warpQuiet = false;
 var warpPendingHud = null;   // ışık hızı bitince açılacak panel düğümü
 var warpSpeed = 1;
 var warpDrift = false;
