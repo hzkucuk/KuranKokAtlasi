@@ -44,7 +44,19 @@ var onMouseMove = (event) => {
     hideTooltip();
 };
 
+// Sürükleme (kamerayı döndürme) bırakılınca tarayıcı bunu tıklama sayar: basılan yerden
+// birkaç pikselden fazla kaymışsa tıklama değil sürüklemedir, yıldıza atlanmaz.
+var _pointerDown = null;
+var _DRAG_PX = 6;
+var onPointerDown = (e) => { _pointerDown = { x: e.clientX, y: e.clientY }; };
+var _wasDrag = (event) => {
+    if (!_pointerDown) return false;
+    var dx = event.clientX - _pointerDown.x, dy = event.clientY - _pointerDown.y;
+    return dx * dx + dy * dy > _DRAG_PX * _DRAG_PX;
+};
+
 var onMouseClick = (event) => {
+    if (_wasDrag(event)) return;
     if (warpActive || event.target.closest('.hud-panel') || event.target.closest('.search-results') || event.target.closest('#tooltip')) return;
     var rect = renderer.domElement.getBoundingClientRect();
     mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;

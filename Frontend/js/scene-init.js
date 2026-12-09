@@ -377,6 +377,7 @@ var init = () => {
         scene.add(warpMesh);
     }
     scene.add(camera);
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('click', onMouseClick);
     window.addEventListener('mousemove', onMouseMove);
     // Mobil touch desteği
