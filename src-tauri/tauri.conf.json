@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Kuran Kok Atlasi",
+  "mainBinaryName": "KuranKokAtlasi",
+  "version": "2.0.0",
+  "identifier": "com.hzkucuk.kurankokatlasi",
+  "build": {
+    "frontendDist": "dist"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "msi",
+      "app"
+    ],
+    "publisher": "KuranKokAtlasi",
+    "category": "Education",
+    "shortDescription": "Kur'an-ı Kerim Kök Atlası — 3D Görselleştirme",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../Frontend/index.html": "Frontend/index.html",
+      "../Frontend/three.min.js": "Frontend/three.min.js",
+      "../Frontend/OrbitControls.js": "Frontend/OrbitControls.js",
+      "../Frontend/tailwind.min.js": "Frontend/tailwind.min.js",
+      "../Frontend/milkyway.jpg": "Frontend/milkyway.jpg",
+      "../Frontend/besmele.wav": "Frontend/besmele.wav",
+      "../Frontend/js/": "Frontend/js/",
+      "../Frontend/locales/": "Frontend/locales/",
+      "../Frontend/vendor/": "Frontend/vendor/",
+      "../DataEngine/quran.db": "quran.db"
+    },
+    "windows": {
+      "wix": {
+        "upgradeCode": "A1B2C3D4-E5F6-7890-ABCD-EF1234567890",
+        "language": "tr-TR"
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "productName": "Kuran Kok Atlasi Terminal",
+  "bundle": {
+    "resources": {
+      "../Frontend/index.html": null,
+      "../Frontend/three.min.js": null,
+      "../Frontend/OrbitControls.js": null,
+      "../Frontend/tailwind.min.js": null,
+      "../Frontend/milkyway.jpg": null,
+      "../Frontend/besmele.wav": null,
+      "../Frontend/js/": null,
+      "../Frontend/locales/": null,
+      "../Frontend/vendor/": null,
+      "../DataEngine/quran.db": null
+    },
+    "windows": {
+      "wix": {
+        "upgradeCode": "B2C3D4E5-F6A7-8901-BCDE-F12345678901"
+      }
+    }
+  }
+}
