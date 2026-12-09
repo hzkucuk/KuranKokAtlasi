@@ -1,7 +1,7 @@
 /** SemantikGalaksi — Arapça Metin Kök Vurgulama */
 
 var highlightArabicText = (text, roots) => {
-    if (!roots || roots.length === 0) return text;
+    if (!roots || roots.length === 0) return esc(text);
     const diacritics = /[\u064B-\u0650\u0652-\u0670\u065F\u06D6-\u06ED]/g;
     const normChar = c => {
         if ('\u0623\u0625\u0622\u0627\u0621\u0671'.includes(c)) return '\u0627';
@@ -96,16 +96,16 @@ var highlightArabicText = (text, roots) => {
                 if (cw.length >= 2) {
                     for (const rd of rootData) {
                         if (rootMatchesWord(cw, rd.clean)) {
-                            result += `<span class="root-highlight" style="color: ${rd.color} !important">${buf}</span>`;
+                            result += `<span class="root-highlight" style="color: ${rd.color} !important">${esc(buf)}</span>`;
                             matched = true;
                             break;
                         }
                     }
                 }
-                if (!matched) result += buf;
+                if (!matched) result += esc(buf);
                 buf = '';
             }
-            if (ch) result += ch;
+            if (ch) result += esc(ch);
         } else {
             buf += ch;
         }

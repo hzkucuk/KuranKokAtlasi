@@ -12,12 +12,12 @@
     <script src="tailwind.min.js"></script>
     <script src="three.min.js"></script>
     <script src="OrbitControls.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <script src="vendor/three-0.128.0/EffectComposer.js"></script>
+    <script src="vendor/three-0.128.0/RenderPass.js"></script>
+    <script src="vendor/three-0.128.0/ShaderPass.js"></script>
+    <script src="vendor/three-0.128.0/CopyShader.js"></script>
+    <script src="vendor/three-0.128.0/LuminosityHighPassShader.js"></script>
+    <script src="vendor/three-0.128.0/UnrealBloomPass.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Amiri&display=swap');
         
@@ -1007,12 +1007,12 @@
 
         <!-- Eûzü -->
         <p dir="rtl" style="font-family:'Amiri',serif;font-size:clamp(20px,4.5vw,36px);color:rgba(212,175,55,0.6);line-height:1.8;text-align:center;padding:0 24px;text-shadow:0 0 15px rgba(212,175,55,0.3), 0 0 40px rgba(212,175,55,0.1);animation:loadFadeUp 1.2s ease 0.4s both;">
-            أَعُوذُ بِاللهِ مِنَ الشَّيْطَانِ الرَّجِيمِ
+            أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ
         </p>
 
         <!-- Besmele -->
         <p dir="rtl" style="font-family:'Amiri',serif;font-size:clamp(30px,7vw,56px);color:#d4af37;line-height:1.8;text-align:center;padding:0 24px;animation:loadFadeUp 1.2s ease 0.7s both, loadGlow 4s ease-in-out 1.9s infinite;">
-            بِسْمِ اللَّهِ الرَّحْمَـٰنِ الرَّحِيمِ
+            بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
         </p>
 
         <!-- Neon dekoratif ayırıcı -->
@@ -1558,10 +1558,9 @@
         <span id="online-count">0</span> <span data-i18n="common.online">çevrimiçi</span>
     </div>
 
-    <!-- sql.js — Web modda SQLite okuma -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.11.0/sql-wasm.js"></script>
 
     <!-- Modüler JS Dosyaları -->
+    <script src="js/escape.js"></script>
     <script src="js/flags.js"></script>
     <script src="js/i18n.js"></script>
     <script src="js/state.js"></script>

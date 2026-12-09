@@ -35,8 +35,8 @@ var renderNotesList = () => {
     var sb = document.getElementById('notes-sidebar');
     if (!sb) return;
     sb.innerHTML = _notes.map(n => `
-        <div class="note-item ${n.id === _activeNoteId ? 'active' : ''}" onclick="selectNote('${n.id}')">
-            <div class="note-title-text">${n.title || t('notes.untitled')}</div>
+        <div class="note-item ${n.id === _activeNoteId ? 'active' : ''}" onclick="selectNote('${escJs(n.id)}')">
+            <div class="note-title-text">${n.title ? esc(n.title) : t('notes.untitled')}</div>
             <div class="note-date">${new Date(n.updated).toLocaleDateString(I18n.getLanguage() === 'TR-tr' ? 'tr-TR' : I18n.getLanguage().split('-')[0])}</div>
         </div>
     `).join('') || '<div style="padding:16px;font-size:10px;color:#475569;text-align:center;">Henüz not yok.<br>✚ ile yeni ekleyin.</div>';
@@ -47,7 +47,7 @@ var selectNote = (id) => {
     var note = _notes.find(n => n.id === id);
     if (note) {
         document.getElementById('note-title').value = note.title || '';
-        document.getElementById('note-content').innerHTML = note.content || '';
+        document.getElementById('note-content').innerHTML = sanitizeHtml(note.content || '');
     }
     renderNotesList();
 };
@@ -87,7 +87,7 @@ var autoSaveNote = () => {
         var note = _notes.find(n => n.id === _activeNoteId);
         if (!note) return;
         note.title = document.getElementById('note-title').value;
-        note.content = document.getElementById('note-content').innerHTML;
+        note.content = sanitizeHtml(document.getElementById('note-content').innerHTML);
         note.updated = new Date().toISOString();
         saveNotesToStorage();
         renderNotesList();

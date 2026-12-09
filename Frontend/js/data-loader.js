@@ -46,9 +46,50 @@ var createTextSprite = (text, isSurah) => {
     return sprite;
 };
 
+// Ayet etiketleri: tembel olusturma + en fazla _LABEL_POOL_MAX sprite (LRU)
+var _LABEL_POOL_MAX = 300;
+var _labelPool = [];
+var _releaseLabelSprite = (slot) => {
+    if (!slot.sprite) return;
+    scene.remove(slot.sprite);
+    if (slot.sprite.material) {
+        if (slot.sprite.material.map) slot.sprite.material.map.dispose();
+        slot.sprite.material.dispose();
+    }
+    slot.sprite = null;
+};
+var syncVerseLabels = (frame) => {
+    for (var i = 0; i < labelSprites.length; i++) {
+        var s = labelSprites[i];
+        if (s.visible) {
+            if (!s.sprite) {
+                s.sprite = createTextSprite(s.text, false);
+                s.sprite.position.copy(s.position);
+                scene.add(s.sprite);
+                _labelPool.push(s);
+            }
+            s.sprite.visible = true;
+            s.lastUsed = frame;
+        } else if (s.sprite) {
+            s.sprite.visible = false;
+        }
+    }
+    if (_labelPool.length > _LABEL_POOL_MAX) {
+        _labelPool.sort((a, b) => a.lastUsed - b.lastUsed);
+        var drop = _labelPool.length - _LABEL_POOL_MAX, kept = [];
+        for (var j = 0; j < _labelPool.length; j++) {
+            var p = _labelPool[j];
+            if (drop > 0 && !p.visible) { _releaseLabelSprite(p); drop--; }
+            else kept.push(p);
+        }
+        _labelPool = kept;
+    }
+};
+
 // Dünya-Ay ölçeği: Dünya r=6371km, Ay r=1737km (0.27×), mesafe=384400km (60×Dünya r)
 // Sure (Dünya) = 1500, Ayet (Ay) = 400, yörünge mesafesi = 45000 (30×sure r)
 var calcLayoutPositions = (surahIds, layoutType) => {
+    var _rng = makeLayoutRng('surah:' + layoutType);
     var surahPosMap = {};
     var ayahScatterR, scatterThickness;
 
@@ -84,8 +125,8 @@ var calcLayoutPositions = (surahIds, layoutType) => {
             }
             var gaussRand = () => {
                 var u = 0, v = 0;
-                while (u === 0) u = Math.random();
-                while (v === 0) v = Math.random();
+                while (u === 0) u = _rng();
+                while (v === 0) v = _rng();
                 return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
             };
             surahIds.forEach((sid, sIdx) => {
@@ -246,7 +287,8 @@ var processData = (data) => {
     surahGroups.forEach(g => { scene.remove(g); g.traverse(child => { if (child.isMesh) { child.geometry?.dispose(); if (child.material) { if (Array.isArray(child.material)) child.material.forEach(m => m.dispose()); else child.material.dispose(); } } if (child.isSprite) { child.material?.map?.dispose(); child.material?.dispose(); } }); });
     if(ayahMesh) { scene.remove(ayahMesh); ayahMesh.geometry?.dispose(); ayahMesh.material?.dispose(); }
     if(lineSegments) { scene.remove(lineSegments); lineSegments.geometry?.dispose(); lineSegments.material?.dispose(); }
-     labelSprites.forEach(s => { scene.remove(s); s.material?.map?.dispose(); s.material?.dispose(); });
+     labelSprites.forEach(s => { _releaseLabelSprite(s); });
+     _labelPool = [];
      if (highlightLines) { highlightLines.forEach(l => { scene.remove(l); l.geometry?.dispose(); l.material?.dispose(); }); highlightLines = []; }
      surahGroups = []; ayahNodes = []; rootMap.clear(); labelSprites = []; lineNodePairs = [];
     nodes = data.nodes.map(n => ({ ...n, roots: Array.isArray(n.roots) ? n.roots : [], dipnot: n.dipnot || '' }));
@@ -278,6 +320,7 @@ var processData = (data) => {
     var ayahScatterR = layout.ayahScatterR;
     var scatterThickness = layout.scatterThickness;
 
+    var _rng = makeLayoutRng('ayah:' + currentLayout);
     var lineV = []; var lineC = [];
 
     nodes.forEach((node, idx) => {
@@ -323,16 +366,16 @@ var processData = (data) => {
                 node.y = sp.y + miniH;
                 node.z = sp.z + Math.sin(miniTheta) * miniR;
             } else if (currentLayout === 'galaxy') {
-                var angle = Math.random() * Math.PI * 2;
-                var dist = (Math.random() * 0.7 + 0.3) * ayahScatterR;
+                var angle = _rng() * Math.PI * 2;
+                var dist = (_rng() * 0.7 + 0.3) * ayahScatterR;
                 var isUpper = ayahNum <= Math.ceil(totalAyahs / 2);
                 node.x = sp.x + Math.cos(angle) * dist;
                 node.z = sp.z + Math.sin(angle) * dist;
-                node.y = sp.y + (isUpper ? 1 : -1) * (Math.random() * 0.8 + 0.2) * scatterThickness;
+                node.y = sp.y + (isUpper ? 1 : -1) * (_rng() * 0.8 + 0.2) * scatterThickness;
             } else {
-                var angle2 = Math.random() * Math.PI * 2;
-                var dist2 = (Math.random() * 0.7 + 0.3) * ayahScatterR;
-                var phi = Math.acos(2 * Math.random() - 1);
+                var angle2 = _rng() * Math.PI * 2;
+                var dist2 = (_rng() * 0.7 + 0.3) * ayahScatterR;
+                var phi = Math.acos(2 * _rng() - 1);
                 node.x = sp.x + Math.sin(phi) * Math.cos(angle2) * dist2;
                 node.y = sp.y + Math.sin(phi) * Math.sin(angle2) * dist2;
                 node.z = sp.z + Math.cos(phi) * dist2;
@@ -361,7 +404,7 @@ var processData = (data) => {
     lineSegments.renderOrder = 1; scene.add(lineSegments);
 
     // Ayet küreleri (surah rengine göre renk + GLSL animasyon)
-    var ayahGeo = new THREE.SphereGeometry(400, 24, 24);
+    var ayahGeo = new THREE.SphereGeometry(400, 12, 10);
     var ayahMat = new THREE.ShaderMaterial({
         uniforms: { time: { value: 0.0 }, uFlagType: { value: _getLangFlagType() } },
         vertexShader: ayahSunVS,
@@ -382,11 +425,12 @@ var processData = (data) => {
     scene.add(ayahMesh);
     ayahNodes.forEach(a => {
         var ap = a.id.split(':');
-        var lbl = createTextSprite(`${surahNamesTR[ap[0]]} ${ap[0]}:${ap[1]}`, false);
-        lbl.position.set(a.x, a.y + 1200, a.z);
-        lbl.visible = false;
-        labelSprites.push(lbl);
-        scene.add(lbl);
+        // Hafif etiket yuvasi: sprite/doku yalnizca gorunur olunca olusturulur (bkz. syncVerseLabels)
+        labelSprites.push({
+            position: new THREE.Vector3(a.x, a.y + 1200, a.z),
+            text: `${surahNamesTR[ap[0]]} ${ap[0]}:${ap[1]}`,
+            visible: false, sprite: null, lastUsed: 0
+        });
     });
 
     // İstatistik verilerini güncelle

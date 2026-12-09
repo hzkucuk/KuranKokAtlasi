@@ -130,6 +130,7 @@ window.onload = async () => {
                 authRole = data.role;
                 currentUser = data.username;
                 authValid = true;
+                if (data.mustChangePassword) window._mustChangePw = true;
             }
         } catch(e) {}
         if (!authValid) {
@@ -156,6 +157,7 @@ window.onload = async () => {
             connectWS();
         }
         init();
+        if (window._mustChangePw) setTimeout(function() { showForcePasswordChange(); }, 600);
     }
 };
 

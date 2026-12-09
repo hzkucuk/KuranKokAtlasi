@@ -39,7 +39,7 @@ var KeyManager = {
     },
     async testGeminiKey(key) {
         try {
-            const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
+            const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models', { headers: { 'x-goog-api-key': key } });
             if (r.ok) return { ok: true };
             const err = await r.json().catch(function() { return null; });
             const msg = (err && err.error && err.error.message) ? err.error.message : ('HTTP ' + r.status);

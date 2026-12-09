@@ -163,12 +163,15 @@ var neonBeamVS = `
     varying vec3 vNormal;
     varying vec3 vViewDir;
     varying vec2 vUv;
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
     void main() {
         vNormal = normalize(normalMatrix * normal);
         vUv = uv;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vViewDir = normalize(-mv.xyz);
         gl_Position = projectionMatrix * mv;
+        #include <logdepthbuf_vertex>
     }
 `;
 var neonBeamFS = `
@@ -178,7 +181,9 @@ var neonBeamFS = `
     varying vec3 vNormal;
     varying vec3 vViewDir;
     varying vec2 vUv;
+    #include <logdepthbuf_pars_fragment>
     void main() {
+        #include <logdepthbuf_fragment>
         // Normal-view açısı: merkez parlak, kenar sönük (silindir glow)
         float nDotV = abs(dot(normalize(vNormal), normalize(vViewDir)));
         float core = pow(nDotV, 1.5);
@@ -201,12 +206,15 @@ var sunBodyVS = `
     varying vec3 vNormal;
     varying vec3 vPosition;
     varying vec3 vViewDir;
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
     void main() {
         vNormal = normalize(normalMatrix * normal);
         vPosition = position;
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         vViewDir = normalize(-mvPosition.xyz);
         gl_Position = projectionMatrix * mvPosition;
+        #include <logdepthbuf_vertex>
     }
 `;
 var sunBodyFS = `
@@ -217,7 +225,9 @@ var sunBodyFS = `
     varying vec3 vPosition;
     varying vec3 vViewDir;
     ` + noiseShaderCode + turkishFlagCode + `
+    #include <logdepthbuf_pars_fragment>
     void main() {
+        #include <logdepthbuf_fragment>
         vec3 p = normalize(vPosition) * 0.9;
         float t = time * 0.12;
         float n = fbm(p + vec3(t));
@@ -241,9 +251,12 @@ var sunBodyFS = `
 // --- Prosedürel Nebula Shader ---
 var nebulaVS = `
     varying vec2 vUv;
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
     void main() {
         vUv = uv;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        #include <logdepthbuf_vertex>
     }
 `;
 var nebulaFS = `
@@ -254,7 +267,9 @@ var nebulaFS = `
     uniform float uDensity;
     varying vec2 vUv;
     ` + noiseShaderCode + `
+    #include <logdepthbuf_pars_fragment>
     void main() {
+        #include <logdepthbuf_fragment>
         vec2 uv = vUv * 2.0 - 1.0;
         float dist = length(uv);
         float mask = 1.0 - smoothstep(0.3, 1.0, dist);
@@ -284,6 +299,8 @@ var spaceDustVS = `
     uniform float uScale;
     varying float vAlpha;
     varying vec3 vColor;
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
     void main() {
         float twinkle = 0.6 + 0.4 * sin(uTime * 1.5 + aPhase * 6.28);
         vAlpha = aBright * twinkle;
@@ -292,12 +309,15 @@ var spaceDustVS = `
         gl_PointSize = aSize * (uScale / -mv.z);
         gl_PointSize = clamp(gl_PointSize, 0.5, 6.0);
         gl_Position = projectionMatrix * mv;
+        #include <logdepthbuf_vertex>
     }
 `;
 var spaceDustFS = `
     varying float vAlpha;
     varying vec3 vColor;
+    #include <logdepthbuf_pars_fragment>
     void main() {
+        #include <logdepthbuf_fragment>
         vec2 c = gl_PointCoord - 0.5;
         float d = length(c);
         if (d > 0.5) discard;
@@ -309,9 +329,12 @@ var spaceDustFS = `
 // --- Kozmik Toz Şeridi (Dark Nebula) Shader ---
 var cosmicDustVS = `
     varying vec2 vUv;
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
     void main() {
         vUv = uv;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        #include <logdepthbuf_vertex>
     }
 `;
 var cosmicDustFS = `
@@ -319,7 +342,9 @@ var cosmicDustFS = `
     uniform float uSeed;
     varying vec2 vUv;
     ` + noiseShaderCode + `
+    #include <logdepthbuf_pars_fragment>
     void main() {
+        #include <logdepthbuf_fragment>
         vec2 uv = vUv * 2.0 - 1.0;
         float dist = length(uv);
         float mask = 1.0 - smoothstep(0.2, 0.95, dist);
@@ -338,6 +363,8 @@ var ayahSunVS = `
     varying vec3 vPosition;
     varying vec3 vViewDir;
     varying vec3 vColor;
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
     void main() {
         #ifdef USE_INSTANCING_COLOR
             vColor = instanceColor;
@@ -353,6 +380,7 @@ var ayahSunVS = `
         vNormal = normalize(normalMatrix * normal);
         vViewDir = normalize(-mvPosition.xyz);
         gl_Position = projectionMatrix * mvPosition;
+        #include <logdepthbuf_vertex>
     }
 `;
 var ayahSunFS = `
@@ -363,7 +391,9 @@ var ayahSunFS = `
     varying vec3 vViewDir;
     varying vec3 vColor;
     ` + noiseShaderCode + turkishFlagCode + `
+    #include <logdepthbuf_pars_fragment>
     void main() {
+        #include <logdepthbuf_fragment>
         vec3 p = normalize(vPosition) * 0.9;
         float t = time * 0.12;
         float n = fbm(p + vec3(t));

@@ -26,15 +26,15 @@ Lütfen şunları yap:
 
 Türkçe yaz, kısa ve öz tut.`;
     try {
-        var response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+        var response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
             body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
         });
         if (!response.ok) throw new Error(response.statusText);
         var data = await response.json();
         var text = data.candidates?.[0]?.content?.parts?.[0]?.text;
         if (text) {
-            result.innerHTML = text
+            result.innerHTML = esc(text)
                 .replace(/\*\*(.+?)\*\*/g, '<strong class="text-purple-300">$1</strong>')
                 .replace(/\n/g, '<br>')
                 .replace(/^(\d+\.)/gm, '<span class="text-cyan-400 font-bold">$1</span>');
@@ -42,7 +42,7 @@ Türkçe yaz, kısa ve öz tut.`;
             result.innerHTML = '<p class="text-red-400">' + t('ai.noResult') + '</p>';
         }
     } catch (err) {
-        result.innerHTML = `<p class="text-red-400">${t('ai.error', {message: err.message})}</p>`;
+        result.innerHTML = `<p class="text-red-400">${esc(t('ai.error', {message: err.message}))}</p>`;
     } finally {
         btn.disabled = false;
         btn.innerHTML = '<span class="text-lg">🤖</span> ' + t('ai.analyze');
@@ -50,11 +50,12 @@ Türkçe yaz, kısa ve öz tut.`;
 };
 document.getElementById('close-hud').onclick = () => { closeHUD(); };
 window.onresize = () => {
+    if (!camera || !renderer) return;
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
     if (composer) composer.setSize(window.innerWidth, window.innerHeight);
-    if (starField && starField.material.uniforms) {
+    if (typeof starField !== 'undefined' && starField && starField.material.uniforms) {
         starField.material.uniforms.uScale.value = window.innerHeight * 0.5;
     }
     if (warpMesh && warpMesh.material.uniforms) {
@@ -74,7 +75,7 @@ window.openSettings = async () => {
         infoDiv.innerHTML = `
             <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(0,242,255,0.05);border:1px solid rgba(0,242,255,0.15);border-radius:12px;margin-bottom:8px;">
                 <span style="font-size:24px;">👤</span>
-                <div style="flex:1;"><div class="text-sm font-bold text-white">${authUser}</div><div class="text-[10px] text-cyan-500">${roleLabels[authRole] || authRole}</div></div>
+                <div style="flex:1;"><div class="text-sm font-bold text-white">${esc(authUser)}</div><div class="text-[10px] text-cyan-500">${esc(roleLabels[authRole] || authRole)}</div></div>
                 <button onclick="doLogout()" class="bg-red-950/50 hover:bg-red-900/50 border border-red-400/20 px-4 py-2 rounded-xl font-black text-[10px] text-red-400 uppercase tracking-widest transition-all">${t('settings.logout')}</button>
             </div>`;
         pwSection.style.display = '';
@@ -86,7 +87,7 @@ window.openSettings = async () => {
         try {
             var r = await fetch('/api/info');
             var info = await r.json();
-            statusDiv.innerHTML = `<span class="text-green-400">● Sunucu aktif</span> · Ağ: <code class="bg-black/40 px-2 py-0.5 rounded text-cyan-300">${info.url}</code>`;
+            statusDiv.innerHTML = `<span class="text-green-400">● Sunucu aktif</span> · Ağ: <code class="bg-black/40 px-2 py-0.5 rounded text-cyan-300">${esc(info.url)}</code>`;
         } catch(e) { statusDiv.innerHTML = '<span class="text-green-400">● Sunucu aktif</span>'; }
     } else {
         statusDiv.innerHTML = '<span class="text-slate-500">○ Çevrimdışı mod (IndexedDB)</span>';
@@ -94,6 +95,7 @@ window.openSettings = async () => {
 };
 window.saveUsername = () => {};
 window.closeSettings = () => {
+    if (window._mustChangePw) return; // varsayilan sifre degistirilmeden kapatilamaz
     document.getElementById('settings-overlay').style.display = 'none';
     document.getElementById('api-key-guide').classList.add('hidden');
 };
@@ -114,6 +116,7 @@ var detectWeakDevice = () => {
 };
 
 var applyPerformanceMode = () => {
+    if (!renderer) return;   // sahne henuz kurulmadi (dil degisimi erken tetikleyebilir)
     var isLow = perfMode === 'low';
     if (bloomPass) bloomPass.enabled = !isLow;
     renderer.setPixelRatio(isLow ? 1 : Math.min(window.devicePixelRatio, 2));

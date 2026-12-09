@@ -265,6 +265,8 @@ var animate = (now) => {
                 if (tooClose) { s.visible = false; }
                 else { s.visible = true; _shown.push([sx, sy]); }
             });
+            _labelTick++;
+            syncVerseLabels(_labelTick);
         }
     }
     // FPS hesaplama (saniyede bir güncellenir)
@@ -277,7 +279,7 @@ var animate = (now) => {
         var fpsEl = document.getElementById('stat-fps');
         if (fpsEl) fpsEl.textContent = sceneStats.fps;
         var perfEl = document.getElementById('stat-perf');
-        if (perfEl) perfEl.textContent = perfMode === 'low' ? t('stats.qualityLow') : t('stats.qualityHigh');
+        if (perfEl) perfEl.textContent = perfMode === 'low' ? I18n.t('stats.qualityLow') : I18n.t('stats.qualityHigh');
     }
     if (composer) {
         // Warp mesh'lerini bloom'dan hariç tut

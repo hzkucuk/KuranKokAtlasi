@@ -60,6 +60,7 @@ var I18n = (function () {
         'settings.userInfo': 'Kullanıcı Bilgileri',
         'settings.changePassword': 'Şifre Değiştir',
         'settings.currentPassword': 'Mevcut şifre',
+        'auth.mustChangePassword': 'Güvenlik için varsayılan şifreyi değiştirin (en az 8 karakter).',
         'settings.newPassword': 'Yeni şifre',
         'settings.updatePassword': 'Şifreyi Güncelle',
         'settings.apiKeys': 'Gemini API Anahtarları',
@@ -603,7 +604,7 @@ var I18n = (function () {
         var cur = _available.find(function (a) { return a.code === _current; }) || _available[0];
         var btn = document.getElementById('lang-btn');
         if (btn) {
-            btn.innerHTML = _getFlag(_current) + ' <span class="lang-btn-code">' + _current.split('-')[0] + '</span>';
+            btn.innerHTML = _getFlag(_current) + ' <span class="lang-btn-code">' + esc(_current.split('-')[0]) + '</span>';
             btn.title = cur.nativeName;
         }
     };
@@ -615,8 +616,8 @@ var I18n = (function () {
         if (_selectorOpen) {
             menu.innerHTML = _available.map(function (a) {
                 return '<button class="lang-option' + (a.code === _current ? ' active' : '') +
-                    '" onclick="I18n.selectLang(\'' + a.code + '\')">' +
-                    _getFlag(a.code) + ' ' + a.nativeName + '</button>';
+                    '" onclick="I18n.selectLang(\'' + escJs(a.code) + '\')">' +
+                    _getFlag(a.code) + ' ' + esc(a.nativeName) + '</button>';
             }).join('');
             menu.classList.remove('hidden');
         } else {

@@ -101,9 +101,9 @@ var showHUD = (n) => {
     if (n.dipnot_parsed && n.dipnot_parsed.length > 0) {
         var dipnotHtml = n.dipnot_parsed.map(part => {
             if (part.type === 'link' && part.targets && part.targets.length > 0) {
-                return `<a href="#" onclick="event.preventDefault(); event.stopPropagation(); warpToId('${part.targets[0]}')" style="color:#f59e0b;text-decoration:underline;cursor:pointer;font-weight:600;">${part.content}</a>`;
+                return `<a href="#" onclick="event.preventDefault(); event.stopPropagation(); warpToId('${escJs(part.targets[0])}')" style="color:#f59e0b;text-decoration:underline;cursor:pointer;font-weight:600;">${esc(part.content)}</a>`;
             }
-            return `<span>${part.content.replace(/\n/g, '<br>')}</span>`;
+            return `<span>${esc(part.content || '').replace(/\n/g, '<br>')}</span>`;
         }).join('');
         dipnotDiv.innerHTML = dipnotHtml;
         dipnotLabel.textContent = t('hud.dipnot');
@@ -128,7 +128,7 @@ var showHUD = (n) => {
         badge.style.cursor = 'pointer';
         var info = getRootInfo(r);
         var meaning = info ? info.meaning : '';
-        badge.innerHTML = `<span dir="rtl" class="text-2xl font-bold">${r}</span><span class="root-pron">${getRootPron(r)}</span>${meaning ? `<span class="mini-root-meaning" style="font-size:11px;margin-top:2px;">${meaning}</span>` : ''}`;
+        badge.innerHTML = `<span dir="rtl" class="text-2xl font-bold">${esc(r)}</span><span class="root-pron">${esc(getRootPron(r))}</span>${meaning ? `<span class="mini-root-meaning" style="font-size:11px;margin-top:2px;">${esc(meaning)}</span>` : ''}`;
         badge.addEventListener('click', function() { toggleHudRootDetail(r, this); });
         rootsCont.appendChild(badge);
     });
@@ -150,8 +150,8 @@ var showHUD = (n) => {
         statsHtml += `
             <div style="margin-bottom:12px;padding:12px;background:rgba(255,255,255,0.02);border:1px solid ${c.replace('hsl', 'hsla').replace(')', ',0.15)')};border-radius:12px;">
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-                    <span dir="rtl" style="color:${c};font-size:18px;font-weight:bold;">${r}</span>
-                    <span style="color:${c};font-size:11px;opacity:0.7;">${getRootPron(r)}</span>
+                    <span dir="rtl" style="color:${c};font-size:18px;font-weight:bold;">${esc(r)}</span>
+                    <span style="color:${c};font-size:11px;opacity:0.7;">${esc(getRootPron(r))}</span>
                     <span style="margin-left:auto;font-size:11px;color:#64748b;">${t('hud.quranOverall')}</span>
                 </div>
                 <div style="display:flex;gap:16px;margin-bottom:8px;">
@@ -171,7 +171,7 @@ var showHUD = (n) => {
                 <div style="font-size:10px;color:#475569;text-transform:uppercase;letter-spacing:0.15em;margin-bottom:4px;">${t('hud.topSurahs')}</div>
                 ${topSurahs.map(([sid, cnt]) => `
                     <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
-                        <span style="font-size:11px;color:#94a3b8;min-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${surahNamesTR[sid]}</span>
+                        <span style="font-size:11px;color:#94a3b8;min-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(surahNamesTR[sid])}</span>
                         <div style="flex:1;height:6px;background:rgba(255,255,255,0.04);border-radius:3px;overflow:hidden;">
                             <div style="width:${cnt / barMax * 100}%;height:100%;background:${c};border-radius:3px;opacity:0.6;"></div>
                         </div>
@@ -205,17 +205,17 @@ var showHUD = (n) => {
     var html = '';
     var grouped = related.reduce((acc, rn) => { var t = getSurahTR(rn.id); if (!acc[t]) acc[t] = []; acc[t].push(rn); return acc; }, {});
     for (var sName in grouped) {
-        html += `<div class="surah-group-header"><span>${sName}</span><span>${t('hud.verseCount', {count: grouped[sName].length})}</span></div>`;
+        html += `<div class="surah-group-header"><span>${esc(sName)}</span><span>${t('hud.verseCount', {count: grouped[sName].length})}</span></div>`;
         grouped[sName].forEach(rn => {
             var shared = (rn.roots || []).filter(r => (n.roots || []).includes(r));
             html += `
-                <div class="ayah-list-item ref-hover" data-id="${rn.id}" onclick="event.stopPropagation(); warpToId('${rn.id}')">
+                <div class="ayah-list-item ref-hover" data-id="${esc(rn.id)}" onclick="event.stopPropagation(); warpToId('${escJs(rn.id)}')">
                     <div class="flex justify-between items-center mb-1">
-                        <span class="text-[11px] font-bold text-slate-100 uppercase tracking-tight">${getSurahTR(rn.id)} ${rn.id.split(':')[1]}. ${t('hud.verse')}</span>
+                        <span class="text-[11px] font-bold text-slate-100 uppercase tracking-tight">${esc(getSurahTR(rn.id))} ${esc(rn.id.split(':')[1])}. ${t('hud.verse')}</span>
                         <div style="display:flex;align-items:center;gap:6px;">
-                            <button onclick="event.stopPropagation(); window.showDipnotPopup(this, '${rn.id}')" style="width:28px;height:28px;border-radius:50%;border:1px solid #f59e0b;background:rgba(245,158,11,0.1);color:#f59e0b;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;" title="${t('hud.dipnot')}">📌</button>
-                            <button onclick="event.stopPropagation(); window.speakThis(this, '${rn.id}')" style="width:28px;height:28px;border-radius:50%;border:1px solid #00f2ff;background:rgba(0,242,255,0.1);color:#00f2ff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;" title="${t('hud.speak')}">▶</button>
-                            <span class="text-[10px] text-cyan-500 font-mono">${rn.id}</span>
+                            <button onclick="event.stopPropagation(); window.showDipnotPopup(this, '${escJs(rn.id)}')" style="width:28px;height:28px;border-radius:50%;border:1px solid #f59e0b;background:rgba(245,158,11,0.1);color:#f59e0b;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;" title="${t('hud.dipnot')}">📌</button>
+                            <button onclick="event.stopPropagation(); window.speakThis(this, '${escJs(rn.id)}')" style="width:28px;height:28px;border-radius:50%;border:1px solid #00f2ff;background:rgba(0,242,255,0.1);color:#00f2ff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;" title="${t('hud.speak')}">▶</button>
+                            <span class="text-[10px] text-cyan-500 font-mono">${esc(rn.id)}</span>
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-1">
@@ -224,10 +224,10 @@ var showHUD = (n) => {
                             var _info = getRootInfo(r);
                             var _m = _info ? _info.meaning : '';
                             return `
-                            <div class="mini-root-tag" onclick="event.stopPropagation(); toggleHudRootDetail('${r}', this)" style="color: ${_c}; border-color: ${_c.replace('hsl', 'hsla').replace(')', ', 0.4)')}">
-                                <span class="text-[18px] font-bold">${r}</span>
-                                <span class="mini-root-pron">${getRootPron(r)}</span>
-                                ${_m ? `<span class="mini-root-meaning">${_m}</span>` : ''}
+                            <div class="mini-root-tag" onclick="event.stopPropagation(); toggleHudRootDetail('${escJs(r)}', this)" style="color: ${_c}; border-color: ${_c.replace('hsl', 'hsla').replace(')', ', 0.4)')}">
+                                <span class="text-[18px] font-bold">${esc(r)}</span>
+                                <span class="mini-root-pron">${esc(getRootPron(r))}</span>
+                                ${_m ? `<span class="mini-root-meaning">${esc(_m)}</span>` : ''}
                             </div>`;
                         }).join('')}
                     </div>

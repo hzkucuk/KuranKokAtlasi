@@ -110,11 +110,11 @@ document.getElementById('search-input').oninput = (e) => {
     if (finalResults.length > 0) {
         var statsHtml = `<div class="search-stats-bar"><span>🔍 ${t('search.resultVerse', {count: matchCounts.total})}</span><span>📍 ${t('search.resultSurah', {count: matchCounts.surahs.size})}</span></div>`;
         results.innerHTML = statsHtml + finalResults.slice(0, 200).map(r => `
-            <div class="search-item" onmousedown="selectSearch('${r.id}', '${r.type}')">
+            <div class="search-item" onmousedown="selectSearch('${escJs(r.id)}', '${escJs(r.type)}')">
                 <div class="flex flex-col">
-                    <span class="font-bold text-slate-100 text-sm ${arabicQuery ? '' : 'uppercase italic'}">${r.label}</span>
-                    ${r.arabicText ? `<span class="text-[13px] text-amber-200/70 mt-1" style="font-family:'Amiri',serif;direction:rtl;">${r.arabicText}</span>` : ''}
-                    <span class="text-[9px] text-cyan-500 font-bold opacity-60 mt-0.5 tracking-wider" ${r.sub.startsWith('🔤') ? 'style="font-family:\'Amiri\',serif;font-size:12px;direction:rtl;"' : ''}>${r.sub}</span>
+                    <span class="font-bold text-slate-100 text-sm ${arabicQuery ? '' : 'uppercase italic'}">${esc(r.label)}</span>
+                    ${r.arabicText ? `<span class="text-[13px] text-amber-200/70 mt-1" style="font-family:'Amiri',serif;direction:rtl;">${esc(r.arabicText)}</span>` : ''}
+                    <span class="text-[9px] text-cyan-500 font-bold opacity-60 mt-0.5 tracking-wider" ${r.sub.startsWith('🔤') ? 'style="font-family:\'Amiri\',serif;font-size:12px;direction:rtl;"' : ''}>${esc(r.sub)}</span>
                 </div>
             </div>`).join('');
         results.style.display = 'block';

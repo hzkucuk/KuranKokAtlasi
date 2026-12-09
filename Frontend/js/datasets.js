@@ -19,10 +19,13 @@ window.showDipnotPopup = (btn, nodeId) => {
     if (node && node.dipnot_parsed && node.dipnot_parsed.length > 0) {
         div.innerHTML = node.dipnot_parsed.map(function(part) {
             if (part.type === 'link' && part.targets && part.targets.length > 0) {
-                return '<a href="#" onclick="event.preventDefault();event.stopPropagation();warpToId(\'' + part.targets[0] + '\')" style="color:#f59e0b;text-decoration:underline;cursor:pointer;font-weight:600;">' + part.content + '</a>';
+                return '<a href="#" data-warp-id="' + esc(part.targets[0]) + '" style="color:#f59e0b;text-decoration:underline;cursor:pointer;font-weight:600;">' + esc(part.content) + '</a>';
             }
-            return '<span>' + (part.content || '').replace(/\n/g, '<br>') + '</span>';
+            return '<span>' + esc(part.content || '').replace(/\n/g, '<br>') + '</span>';
         }).join('');
+        div.querySelectorAll('a[data-warp-id]').forEach(function(a) {
+            a.addEventListener('click', function(ev) { ev.preventDefault(); ev.stopPropagation(); warpToId(a.getAttribute('data-warp-id')); });
+        });
     } else {
         div.textContent = (node && node.dipnot) ? node.dipnot : t('hud.noDipnot');
     }
@@ -143,7 +146,7 @@ var _dbLoad = async () => {
         _dbData = await res.json();
         _dbRenderMain();
     } catch(e) {
-        main.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#ef4444;">' + t('editor.loadError') + ': ' + e.message + '</div>';
+        main.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#ef4444;">' + t('editor.loadError') + ': ' + esc(e.message) + '</div>';
     }
 };
 
@@ -192,8 +195,9 @@ var _dbGetCols = () => {
 // =====================================================
 //  DB GRID EDITOR — Main Render
 // =====================================================
-var _escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-var _escAttr = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+var _escHtml = (s) => esc(s);
+// JS tek tirnakli string icin kacis + HTML nitelik kacisi (onclick='...' baglami)
+var _escAttr = (s) => esc(String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029'));
 
 var _dbRenderMain = () => {
     var main = document.getElementById('editor-main');
@@ -216,7 +220,7 @@ var _dbRenderMain = () => {
             var flagCode = _langFlags[l] || l.toUpperCase() + '-' + l;
             var flag = (typeof CountryFlags !== 'undefined') ? CountryFlags.get(flagCode) : '';
             var name = _langNames[l] || l.toUpperCase();
-            h += '<option value="' + l + '"' + (_dbTransLang === l ? ' selected' : '') + '>' + l.toUpperCase() + ' — ' + name + '</option>';
+            h += '<option value="' + esc(l) + '"' + (_dbTransLang === l ? ' selected' : '') + '>' + esc(l.toUpperCase()) + ' — ' + esc(name) + '</option>';
         });
         h += '</select>';
     }
@@ -224,7 +228,7 @@ var _dbRenderMain = () => {
         h += '<select class="db-lang-select" onchange="dbFilterLogTable(this.value)">';
         h += '<option value="">' + t('editor.allTables') + '</option>';
         _dbData.tables.forEach(function(tbl) {
-            h += '<option value="' + tbl + '"' + (_dbLogTable === tbl ? ' selected' : '') + '>' + tbl + '</option>';
+            h += '<option value="' + esc(tbl) + '"' + (_dbLogTable === tbl ? ' selected' : '') + '>' + esc(tbl) + '</option>';
         });
         h += '</select>';
     }
@@ -682,11 +686,11 @@ var renderKeyList = () => {
         var masked = k.key.substring(0, 8) + '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022' + k.key.slice(-4);
         var statusCls = k.status === 'ok' ? 'ok' : k.status === 'fail' ? 'fail' : 'pending';
         var statusText = k.status === 'ok' ? t('apikey.active') : k.status === 'fail' ? t('apikey.error') : t('apikey.pending');
-        var errorHint = k.status === 'fail' && k.error ? '<div style="font-size:9px;color:#f87171;margin-top:2px;word-break:break-all">' + k.error + '</div>' : '';
+        var errorHint = k.status === 'fail' && k.error ? '<div style="font-size:9px;color:#f87171;margin-top:2px;word-break:break-all">' + esc(k.error) + '</div>' : '';
         return '<div class="key-item ' + (k.status === 'ok' ? 'active' : '') + '">' +
-            '<span class="key-text">' + masked + '</span>' +
+            '<span class="key-text">' + esc(masked) + '</span>' +
             '<span class="key-status ' + statusCls + '">' + statusText + '</span>' +
-            '<button class="key-btn" onclick="removeApiKey(\'' + k.key + '\')" title="' + t('common.delete') + '">\uD83D\uDDD1</button>' +
+            '<button class="key-btn" onclick="removeApiKey(\'' + _escAttr(k.key) + '\')" title="' + t('common.delete') + '">\uD83D\uDDD1</button>' +
             errorHint + '</div>';
     }).join('');
 };
@@ -775,7 +779,7 @@ var _dbRenderAudit = () => {
         h += '<h3 class="audit-section-title">\uD83C\uDF10 ' + t('audit.missingTranslations') + '</h3>';
         h += '<div class="audit-tags">';
         Object.keys(d.missing_translations).forEach(function(lang) {
-            h += '<span class="audit-tag-warn">' + lang.toUpperCase() + ': ' + d.missing_translations[lang] + ' ' + t('audit.missingCount') + '</span>';
+            h += '<span class="audit-tag-warn">' + esc(lang.toUpperCase()) + ': ' + esc(d.missing_translations[lang]) + ' ' + t('audit.missingCount') + '</span>';
         });
         h += '</div></div>';
     }
@@ -854,7 +858,7 @@ var _dbRenderSync = () => {
     var lastBk = backups.length > 0 ? backups[0].name.replace('quran_backup_', '').replace('.db', '').replace(/_/g, ' ') : t('sync.noBackup');
     h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:24px;">';
     h += _syncInfoCard('\uD83D\uDDC3', t('sync.dbSize'), dbSize, '#06b6d4');
-    h += _syncInfoCard('\uD83D\uDCBE', t('sync.lastBackup'), lastBk, '#8b5cf6');
+    h += _syncInfoCard('\uD83D\uDCBE', t('sync.lastBackup'), esc(lastBk), '#8b5cf6');
     h += _syncInfoCard('\uD83D\uDCDC', t('audit.verses'), (stats.verses || 6236).toLocaleString(), '#34d399');
     var aiSt = st.aiStatus || {};
     var aiLabel = aiSt.exists ? t('sync.parserGenerated') : t('sync.parserBuiltin');
@@ -889,7 +893,7 @@ var _dbRenderSync = () => {
             h += '<div style="margin-top:8px;max-height:150px;overflow-y:auto;">';
             backups.forEach(function(b) {
                 h += '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;font-size:10px;color:#94a3b8;border-bottom:1px solid rgba(255,255,255,0.04);">';
-                h += '<span>' + b.name + '</span><span>' + (b.size / 1024 / 1024).toFixed(1) + ' MB</span>';
+                h += '<span>' + esc(b.name) + '</span><span>' + (b.size / 1024 / 1024).toFixed(1) + ' MB</span>';
                 h += '</div>';
             });
             h += '</div></details></div>';
@@ -1040,8 +1044,8 @@ var _syncRenderScanResults = () => {
         var pmClr = pm === 'ai_extract' ? '#a78bfa' : (pm === 'generated' ? '#06b6d4' : '#64748b');
         var pmLabel = pm === 'ai_extract' ? 'AI' : (pm === 'generated' ? 'Gen' : 'Std');
         h += '<tr style="background:' + bgc + ';border-bottom:1px solid rgba(255,255,255,0.03);">';
-        h += '<td style="padding:6px 8px;color:#64748b;">' + r.sure_no + '</td>';
-        h += '<td style="padding:6px 8px;color:#e2e8f0;font-weight:600;">' + (r.slug || '') + '</td>';
+        h += '<td style="padding:6px 8px;color:#64748b;">' + esc(r.sure_no) + '</td>';
+        h += '<td style="padding:6px 8px;color:#e2e8f0;font-weight:600;">' + esc(r.slug || '') + '</td>';
         h += '<td style="padding:6px 8px;text-align:center;">' + _syncDiffBadge(tc, 'AYET') + '</td>';
         h += '<td style="padding:6px 8px;text-align:center;">' + _syncDiffBadge(tc, 'MEAL') + '</td>';
         h += '<td style="padding:6px 8px;text-align:center;">' + _syncDiffBadge(tc, 'DIPNOT') + '</td>';
@@ -1125,7 +1129,7 @@ window._syncDoFix = async () => {
         var sr = suresWithDiffs[i];
         if (progEl) {
             var pct = Math.round((i + 1) / suresWithDiffs.length * 100);
-            progEl.innerHTML = '<div style="margin-bottom:6px;font-size:11px;color:#94a3b8;">' + t('sync.fixingAll') + ' ' + (i + 1) + '/' + suresWithDiffs.length + ' — ' + sr.slug + '</div>' +
+            progEl.innerHTML = '<div style="margin-bottom:6px;font-size:11px;color:#94a3b8;">' + t('sync.fixingAll') + ' ' + (i + 1) + '/' + suresWithDiffs.length + ' — ' + esc(sr.slug) + '</div>' +
                 '<div style="width:100%;height:6px;background:#1e293b;border-radius:3px;overflow:hidden;">' +
                 '<div style="width:' + pct + '%;height:100%;background:linear-gradient(90deg,#f59e0b,#ef4444);border-radius:3px;transition:width 0.3s;"></div></div>';
         }
@@ -1196,8 +1200,8 @@ window.dbOverrideMenu = (e, verseId, field) => {
     menu.style.cssText = 'position:fixed;z-index:10000;background:#1e293b;border:1px solid rgba(255,255,255,0.12);border-radius:10px;padding:6px 0;min-width:180px;box-shadow:0 8px 32px rgba(0,0,0,0.5);';
     menu.style.left = e.clientX + 'px';
     menu.style.top = e.clientY + 'px';
-    menu.innerHTML = '<div style="padding:6px 14px;font-size:10px;color:#64748b;font-weight:700;border-bottom:1px solid rgba(255,255,255,0.06);">' + verseId + ' / ' + field + '</div>' +
-        '<div style="padding:8px 14px;font-size:11px;color:#f87171;cursor:pointer;" onclick="dbOverrideAction(\'' + verseId + '\',\'' + field + '\',\'clear\')">' +
+    menu.innerHTML = '<div style="padding:6px 14px;font-size:10px;color:#64748b;font-weight:700;border-bottom:1px solid rgba(255,255,255,0.06);">' + esc(verseId) + ' / ' + esc(field) + '</div>' +
+        '<div style="padding:8px 14px;font-size:11px;color:#f87171;cursor:pointer;" onclick="dbOverrideAction(\'' + _escAttr(verseId) + '\',\'' + _escAttr(field) + '\',\'clear\')">' +
         '🔓 ' + t('override.clear') + '</div>';
     document.body.appendChild(menu);
     var closer = function(ev) { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('click', closer); } };

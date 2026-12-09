@@ -98,19 +98,19 @@ window.showOnlineList = async () => {
             var isMe = u.username === authUser;
             var initials = (u.username || '?').charAt(0).toUpperCase();
             var colors = ['#06b6d4','#8b5cf6','#f59e0b','#ef4444','#10b981','#ec4899','#3b82f6'];
-            var color = colors[u.username.length % colors.length];
+            var color = colors[String(u.username || '').length % colors.length];
             return `
             <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);transition:background 0.2s;${isMe ? 'border-left:3px solid #34d399;' : ''}" onmouseenter="this.style.background='rgba(255,255,255,0.07)'" onmouseleave="this.style.background='rgba(255,255,255,0.03)'">
-                <div style="width:38px;height:38px;border-radius:50%;background:${color}20;border:2px solid ${color};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;color:${color};flex-shrink:0;">${initials}</div>
+                <div style="width:38px;height:38px;border-radius:50%;background:${color}20;border:2px solid ${color};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;color:${color};flex-shrink:0;">${esc(initials)}</div>
                 <div style="flex:1;min-width:0;">
                     <div style="display:flex;align-items:center;gap:6px;">
-                        <span style="font-weight:700;font-size:13px;color:#f1f5f9;">${u.username}</span>
+                        <span style="font-weight:700;font-size:13px;color:#f1f5f9;">${esc(u.username)}</span>
                         ${isMe ? '<span style="font-size:8px;background:#34d39930;color:#34d399;padding:2px 6px;border-radius:6px;font-weight:700;letter-spacing:0.05em;">SEN</span>' : ''}
                         <span style="width:6px;height:6px;border-radius:50%;background:#34d399;box-shadow:0 0 6px #34d399;flex-shrink:0;"></span>
                     </div>
                     <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:4px;">
-                        <span style="font-size:10px;color:#94a3b8;display:flex;align-items:center;gap:4px;"><span style="opacity:0.6;">🌐</span> ${u.ip || '—'}</span>
-                        <span style="font-size:10px;color:#94a3b8;display:flex;align-items:center;gap:4px;"><span style="opacity:0.6;">🖥️</span> ${u.hostname || '—'}</span>
+                        <span style="font-size:10px;color:#94a3b8;display:flex;align-items:center;gap:4px;"><span style="opacity:0.6;">🌐</span> ${esc(u.ip || '—')}</span>
+                        <span style="font-size:10px;color:#94a3b8;display:flex;align-items:center;gap:4px;"><span style="opacity:0.6;">🖥️</span> ${esc(u.hostname || '—')}</span>
                         <span style="font-size:10px;color:#94a3b8;display:flex;align-items:center;gap:4px;"><span style="opacity:0.6;">⏱️</span> ${formatDuration(u.connected_at)}</span>
                     </div>
                 </div>
@@ -130,7 +130,7 @@ window.showOnlineList = async () => {
                 ${userRows || '<div style="text-align:center;color:#64748b;font-size:12px;padding:24px;">Henüz bağlı kullanıcı yok</div>'}
             </div>
             <div style="padding:12px 20px;border-top:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between;">
-                <span style="font-size:9px;color:#475569;letter-spacing:0.05em;">Sunucu: ${location.hostname}:${location.port}</span>
+                <span style="font-size:9px;color:#475569;letter-spacing:0.05em;">Sunucu: ${esc(location.hostname)}:${esc(location.port)}</span>
                 <span style="font-size:9px;color:#475569;letter-spacing:0.05em;">WebSocket: ${DatasetStore._wsPort || (parseInt(location.port) + 1)}</span>
             </div>
         </div>`;

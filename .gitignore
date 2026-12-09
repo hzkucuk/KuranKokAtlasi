@@ -70,3 +70,6 @@ DataEngine/quran.db-shm
 
 # Hassas/ozel scriptler
 DataEngine/quran_extractor_v3.py
+
+# Uretilen web verisi (CI build_web_data.py ile uretir)
+Frontend/data/

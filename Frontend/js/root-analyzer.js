@@ -501,9 +501,9 @@ var RootAnalyzer = (function () {
                             var meaning = info ? info.meaning : '';
                             return `<div class="analyzer-root-chip">
                                 <span class="chip-rank">${i + 1}</span>
-                                <span class="chip-root" dir="rtl">${r}</span>
+                                <span class="chip-root" dir="rtl">${esc(r)}</span>
                                 <span class="chip-count">${f} ${t('hud.verse').toLowerCase()}</span>
-                                ${meaning ? `<span class="chip-meaning">${meaning.split(',')[0]}</span>` : ''}
+                                ${meaning ? `<span class="chip-meaning">${esc(meaning.split(',')[0])}</span>` : ''}
                             </div>`;
                         }).join('')}
                     </div>
@@ -584,7 +584,7 @@ var RootAnalyzer = (function () {
                         <div class="analyzer-top-list" style="margin-top:8px;">
                             <span class="analyzer-top-title">${t('analyzer.centralVerses')}</span>
                             <div class="analyzer-flex-wrap">
-                                ${net.topHubs.slice(0, 10).map(([id, deg]) => `<div class="analyzer-hub-chip" onclick="warpToId('${id}')"><span>${getSurahTR(id)} ${id.split(':')[1]}</span><span style="color:#34d399;font-weight:700;">${deg}</span></div>`).join('')}
+                                ${net.topHubs.slice(0, 10).map(([id, deg]) => `<div class="analyzer-hub-chip" onclick="warpToId('${escJs(id)}')"><span>${esc(getSurahTR(id))} ${esc(id.split(':')[1])}</span><span style="color:#34d399;font-weight:700;">${deg}</span></div>`).join('')}
                             </div>
                         </div>`;
                 }
@@ -652,9 +652,9 @@ var RootAnalyzer = (function () {
                             var meaning = info ? info.meaning.split(',')[0] : '';
                             return `<div class="book-ov-root-item">
                                 <span class="book-ov-rank">${i + 1}</span>
-                                <span class="book-ov-root" dir="rtl">${r}</span>
+                                <span class="book-ov-root" dir="rtl">${esc(r)}</span>
                                 <span class="book-ov-freq">${f}</span>
-                                ${meaning ? `<span class="book-ov-meaning">${meaning}</span>` : ''}
+                                ${meaning ? `<span class="book-ov-meaning">${esc(meaning)}</span>` : ''}
                             </div>`;
                         }).join('')}
                     </div>
@@ -666,10 +666,10 @@ var RootAnalyzer = (function () {
                             var info = rootDictionary[r];
                             var meaning = info ? info.meaning.split(',')[0] : '';
                             return `<div class="book-ov-root-item">
-                                <span class="book-ov-root" dir="rtl" style="color:#34d399;">${r}</span>
+                                <span class="book-ov-root" dir="rtl" style="color:#34d399;">${esc(r)}</span>
                                 <span class="book-ov-freq">${t('analyzer.surahCount', {count: m.surahSpan})}</span>
                                 <span class="book-ov-freq">${t('analyzer.verseCountNum', {count: m.ayahCount})}</span>
-                                ${meaning ? `<span class="book-ov-meaning">${meaning}</span>` : ''}
+                                ${meaning ? `<span class="book-ov-meaning">${esc(meaning)}</span>` : ''}
                             </div>`;
                         }).join('')}
                     </div>
@@ -715,14 +715,14 @@ var RootAnalyzer = (function () {
             html += `
             <div style="padding:8px 10px;margin-bottom:6px;background:rgba(255,255,255,0.02);border:1px solid ${c.replace('hsl', 'hsla').replace(')', ',0.15)')};border-radius:10px;">
                 <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
-                    <span dir="rtl" style="color:${c};font-size:16px;font-weight:bold;">${rd.root}</span>
+                    <span dir="rtl" style="color:${c};font-size:16px;font-weight:bold;">${esc(rd.root)}</span>
                     <span style="font-size:10px;color:#64748b;">${t('common.rank')} #${rank} / ${sortedAll.length}</span>
                     <span style="font-size:9px;color:#34d399;margin-left:auto;">${t('common.top')} %${percentile}</span>
                 </div>
                 <div style="display:flex;gap:12px;font-size:11px;">
                     <span style="color:#94a3b8;">${t('analyzer.inVerses', {count: rd.freq})}</span>
                     <span style="color:#94a3b8;">${t('analyzer.inSurahs', {count: rd.surahSpan})}</span>
-                    ${rd.meaning ? `<span style="color:#64748b;font-style:italic;">${rd.meaning.split(',').slice(0, 2).join(',')}</span>` : ''}
+                    ${rd.meaning ? `<span style="color:#64748b;font-style:italic;">${esc(rd.meaning.split(',').slice(0, 2).join(','))}</span>` : ''}
                 </div>
             </div>`;
         });
