@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [1.5.3] - 2026-12-09 -- Acil Duzeltme: Masaustu Modu
+### Duzeltilen
+- 1.5.1 ve 1.5.2 masaustu uygulamasi kendini web surumu saniyordu: giris ekrani, editor, notlar ve
+  veri yuklemesi calismiyordu. Sebep: /api/info oturum istiyordu ama arayuz onu giristen once cagiriyor.
+  /api/info yeniden oturumsuz (yalniz adres ve port doner; Host izin listesi korur).
+
 ## [1.5.2] - 2026-12-09 -- Amiri Yazi Tipi Uygulamada
 ### Degistirilen
 - Amiri yazi tipi (SIL OFL 1.1) uygulamaya eklendi: Besmele hatti ve Arapca metinler internetsiz de dogru gorunur.

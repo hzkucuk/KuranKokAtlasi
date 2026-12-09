@@ -1,4 +1,5 @@
 import os
+import json
 import hashlib
 
 from conftest import call, login
@@ -219,3 +220,14 @@ def test_vendored_font_served(server):
     css = os.path.join(os.path.dirname(__file__), '..', 'Frontend', 'vendor', 'fonts', 'amiri', 'amiri.css')
     assert 'amiri-400-arabic.woff2' in open(css, encoding='utf-8').read()
     assert desktop_app.ProjeHandler.extensions_map['.woff2'] == 'font/woff2'
+
+
+def test_info_without_session_enables_desktop_mode(server):
+    """Arayuz /api/info'yu oturumsuz cagirir (data-store.js _checkServer); 200 donmezse
+    masaustu modu kapanir: giris ekrani, editor, notlar ve veri yuklemesi calismaz."""
+    import urllib.request
+    with urllib.request.urlopen(server + '/api/info', timeout=5) as r:
+        assert r.status == 200
+        info = json.loads(r.read())
+    assert set(info) >= {'ip', 'port', 'wsPort', 'url'}
+    assert info['wsPort'] == info['port'] + 1

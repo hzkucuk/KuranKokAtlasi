@@ -1630,9 +1630,9 @@ class ProjeHandler(http.server.SimpleHTTPRequestHandler):
         })
 
     def _server_info(self):
-        if not _get_session(self.headers):
-            self._json_response({'error': 'Yetkisiz'}, 401)
-            return
+        # Oturumsuz: arayuz masaustu modunu bu yanitla anlar (data-store.js _checkServer),
+        # henuz giris yapilmamisken cagrilir. Yalniz adres/port doner; Host izin listesi
+        # baska sitelerin okumasini engeller.
         self._json_response({
             'ip': get_local_ip(),
             'port': PORT,

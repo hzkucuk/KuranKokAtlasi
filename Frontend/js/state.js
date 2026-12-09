@@ -1,7 +1,7 @@
 ﻿/** Kur'an-ı Kerim Kök Atlası — Paylaşılan Durum Değişkenleri */
 
 // Uygulama versiyonu (tek kaynak: VERSION dosyası → build sırasında buraya yansır)
-APP_VERSION = '1.5.2';
+APP_VERSION = '1.5.3';
 
 // Tohumlu rastgele sayi uretecleri (yerlesim konumlari yeniden yuklemede ayni kalsin)
 var mulberry32 = (a) => () => {
