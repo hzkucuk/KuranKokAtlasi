@@ -1,6 +1,6 @@
 /** SemantikGalaksi — GLSL Shader Kodları */
 
-// --- GLSL Noise Kütüphanesi (i.html güneş simülasyonundan) ---
+// --- GLSL Noise Kütüphanesi (güneş yüzeyi için) ---
 var noiseShaderCode = `
     precision highp float;
     vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }

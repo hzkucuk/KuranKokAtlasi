@@ -37,7 +37,7 @@ _client_exclude = {"quran_data.json", "quran_roots.json"}
 
 # Frontend kök dosyaları
 frontend_root_files = [
-    "index.html", "warp.html", "quran_data.json", "quran_roots.json",
+    "index.html", "quran_data.json", "quran_roots.json",
     "milkyway.jpg", "three.min.js", "OrbitControls.js",
     "tailwind.min.js", "besmele.wav",
 ]

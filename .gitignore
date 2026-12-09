@@ -40,6 +40,8 @@ DataEngine/parser_history/
 *.user
 *.userosscache
 *.sln.docstates
+*.sln
+*.pyproj
 *.rsuser
 
 # ─── IDE & Editör ────────────────────────────────────────────
@@ -62,7 +64,12 @@ Desktop.ini
 
 # ─── Arşiv & Üretilen Veri Dosyaları ─────────────────────────
 archive/
-Frontend/datasets/quran_data_düzenlenmiş.json
+Frontend/datasets/
+DataEngine/output/
+DataEngine/backups/
+DataEngine/notes/
+DataEngine/*_report.json
+DataEngine/progress_*.json
 
 # ─── SQLite Veritabanı (WAL/SHM kullanıcı tarafında üretilir) ─
 DataEngine/quran.db-wal
