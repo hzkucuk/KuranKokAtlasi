@@ -627,6 +627,7 @@
         .layout-option.active { background:rgba(0,242,255,0.15); color:#00f2ff; border:1px solid rgba(0,242,255,0.3); }
         .layout-option .layout-desc { display:block; font-size:9px; font-weight:400; color:#475569; margin-top:2px; letter-spacing:0.02em; }
         .layout-option.active .layout-desc { color:#0e7490; }
+        .layout-sep { margin:8px 8px 4px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08); font-size:10px; font-weight:700; color:#64748b; letter-spacing:0.08em; font-family:Inter,sans-serif; }
 
         /* Modern Header */
         .app-header {
@@ -1274,6 +1275,12 @@
                         <button onclick="switchLayout('cube')" class="layout-option" data-layout="cube">📦 <span data-i18n="layout.cube">Küp</span> <span class="layout-desc" data-i18n="layout.cubeDesc">3B ızgara — Kristal yapı</span></button>
                         <button onclick="switchLayout('sphere')" class="layout-option" data-layout="sphere">🔮 <span data-i18n="layout.sphere">Küre</span> <span class="layout-desc" data-i18n="layout.sphereDesc">Fibonacci küre — Altın oran dağılımı</span></button>
                         <button onclick="switchLayout('allah')" class="layout-option" data-layout="allah">🕋 <span data-i18n="layout.allah">الله</span> <span class="layout-desc" data-i18n="layout.allahDesc">Arapça kaligrafi — Allah lafzı şekli</span></button>
+                        <div class="layout-sep" data-i18n="warp.title">Işık hızı geçişi</div>
+                        <button onclick="setWarpStyle('A')" class="layout-option" data-warp-style="A">A <span data-i18n="warp.A">Klasik uzama</span> <span class="layout-desc" data-i18n="warp.Adesc">Noktalar çizgiye uzar, çıkışta kısalır; parlama yok</span></button>
+                        <button onclick="setWarpStyle('B')" class="layout-option" data-warp-style="B">B <span data-i18n="warp.B">Mavi tünel</span> <span class="layout-desc" data-i18n="warp.Bdesc">Uzun çizgiler, mavi tünel ışığı</span></button>
+                        <button onclick="setWarpStyle('C')" class="layout-option" data-warp-style="C">C <span data-i18n="warp.C">Sert sıçrama</span> <span class="layout-desc" data-i18n="warp.Cdesc">Uzun gerilme, ani vuruş, tek yumuşak parlama</span></button>
+                        <button onclick="setWarpStyle('D')" class="layout-option" data-warp-style="D">D <span data-i18n="warp.D">Sakin geçiş</span> <span class="layout-desc" data-i18n="warp.Ddesc">Kısa çizgiler, yumuşak; göz yormaz</span></button>
+                        <button onclick="toggleWarpSlow()" class="layout-option" id="warp-slow-btn" aria-pressed="false">🐢 <span data-i18n="warp.slow">Ağır çekim</span> <span class="layout-desc" data-i18n="warp.slowDesc">Geçiş 2,5 kat yavaş oynar</span></button>
                     </div>
                 </div>
                 <button onclick="openSettings()" class="hdr-btn" title="Ayarlar" data-i18n="header.settings" data-i18n-attr="title">⚙️</button>

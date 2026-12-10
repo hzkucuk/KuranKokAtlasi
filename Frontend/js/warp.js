@@ -18,6 +18,83 @@ var warpTo = (node, quiet) => {
 };
 window.warpToId = (id) => { var t = nodes.find(n => n.id === id); if(t) warpTo(t); };
 
+// ═══ IŞIK HIZI AYARLARI (hızlı ince ayar için tek yer) ═══
+var WARP_FX = {
+    // Zaman çizelgesi (saniye): hazırlık | sıçrama | tünel | çıkış | yerleşme
+    T1: 0.55, T2: 0.72, T3: 1.60, T4: 1.88, T5: 2.5,
+    stretchAntic: 0.030,  // hazırlıkta çizgi boyu (noktalar hafifçe uzar)
+    stretchMax:   0.50,   // tam hızda çizgi boyu (derinlik birimi; büyüdükçe çizgiler uzar)
+    velRest:      0.02,   // dururken yıldızların süzülme hızı (derinlik/sn)
+    velAntic:     0.12,   // hazırlık sonunda hız
+    velMax:       1.50,   // tünelde akış hızı
+    gain:         1.0,    // çizgi parlaklığı çarpanı
+    blurPeak:     0.60,   // sıçrama anındaki radyal bulanıklık (yalnız sahne; çizgiler bulanmaz)
+    blurCruise:   0.28,   // tünel boyunca bulanıklık
+    flash:        0.14,   // sıçrama anındaki tek, yumuşak parlama (0 = hiç)
+    tunnel:       0.09,   // kenarlardaki mavi tünel ışığı
+    shake:        0.4,    // sıçrama sarsıntısı çarpanı
+    fovKick:      84,     // tünelde görüş açısı (dinlenme 65)
+    introDur:     2.0     // açılış efektinin süresi
+};
+// ═══ GEÇİŞ BİÇİMLERİ (Ayarlar > 🌌 menüsünden seçilir) ═══
+// Her biçim WARP_FX'in temel değerlerinin üzerine yazılır.
+var WARP_BASE = Object.assign({}, WARP_FX);
+var WARP_STYLES = {
+    // A Klasik uzama: noktalar gerilir, bir anda çizgi; çıkışta hızla kısalır. Parlama yok.
+    A: { flash: 0, tunnel: 0.05, blurPeak: 0.45, blurCruise: 0.18 },
+    // B Mavi tünel: daha uzun çizgiler, belirgin mavi tünel ışığı, biraz daha bulanık
+    B: { stretchMax: 0.58, velMax: 1.65, gain: 1.1, flash: 0.06, tunnel: 0.24, blurPeak: 0.55, blurCruise: 0.36, T2: 0.75, T4: 1.92 },
+    // C Sert sıçrama: uzun gerilme, çok kısa vuruş, tek yumuşak parlama, sert çıkış
+    C: { T1: 0.75, T2: 0.80, T3: 1.62, T4: 1.74, stretchAntic: 0.06, stretchMax: 0.62, velMax: 1.8, flash: 0.22, tunnel: 0.10, blurPeak: 0.70, shake: 0.65, fovKick: 88 },
+    // D Sakin geçiş: kısa çizgiler, yumuşak hızlanma/yavaşlama, parlama ve sarsıntı yok denecek kadar az
+    D: { T1: 0.60, T2: 0.88, T3: 1.55, T4: 1.98, stretchMax: 0.32, velMax: 1.0, gain: 0.8, flash: 0, tunnel: 0.03, blurPeak: 0.30, blurCruise: 0.12, shake: 0.12, fovKick: 76 }
+};
+var WARP_SLOW = 0.4;   // ağır çekim hızı (0.4 = 2.5 kat yavaş)
+var warpStyle = 'A', warpSlow = false;
+try { warpStyle = localStorage.getItem('sgx_warp_style') || 'A'; warpSlow = localStorage.getItem('sgx_warp_slow') === '1'; } catch(e) {}
+if (!WARP_STYLES[warpStyle]) warpStyle = 'A';
+var _syncWarpMenu = () => {
+    document.querySelectorAll('[data-warp-style]').forEach(function(b) { b.classList.toggle('active', b.dataset.warpStyle === warpStyle); });
+    var sb = document.getElementById('warp-slow-btn');
+    if (sb) { sb.classList.toggle('active', warpSlow); sb.setAttribute('aria-pressed', warpSlow); }
+};
+var setWarpStyle = (k) => {
+    if (!WARP_STYLES[k]) return;
+    warpStyle = k;
+    Object.keys(WARP_FX).forEach(function(key) { WARP_FX[key] = WARP_BASE[key]; });
+    Object.assign(WARP_FX, WARP_STYLES[k]);
+    try { localStorage.setItem('sgx_warp_style', k); } catch(e) {}
+    _syncWarpMenu();
+};
+var toggleWarpSlow = () => {
+    warpSlow = !warpSlow;
+    try { localStorage.setItem('sgx_warp_slow', warpSlow ? '1' : '0'); } catch(e) {}
+    _syncWarpMenu();
+};
+setWarpStyle(warpStyle);
+document.addEventListener('DOMContentLoaded', _syncWarpMenu);
+
+// Çizgi katmanını sürer: vel = akış hızı, stretch = çizgi boyu (0 = nokta), alpha = görünürlük, spdN = 0..1 hız
+var _warpDrive = (dt, vel, stretch, alpha, spdN) => {
+    if (!warpMesh) return;
+    var u = warpMesh.material.uniforms;
+    warpMesh.visible = alpha > 0.003;
+    u.uTime.value = (u.uTime.value + dt * vel) % 1;
+    u.uStretch.value = stretch;
+    u.uAlpha.value = alpha;
+    u.uSpeed.value = spdN;
+    u.uGain.value = WARP_FX.gain;
+};
+var _warpOff = () => {
+    if (warpMesh) {
+        var u = warpMesh.material.uniforms;
+        warpMesh.visible = false;
+        u.uStretch.value = 0; u.uAlpha.value = 0; u.uSpeed.value = 0;
+    }
+    if (warpBlurPass) warpBlurPass.enabled = false;
+    if (warpBg) { warpBg.visible = false; warpBg.material.uniforms.uAlpha.value = 0; warpBg.material.uniforms.uFlash.value = 0; }
+};
+
 var _lastFrameTime = 0;
 var _fpsFrames = 0;
 var _fpsTime = 0;
@@ -27,114 +104,99 @@ var animate = (now) => {
     var dt = _lastFrameTime ? Math.min((now - _lastFrameTime) * 0.001, 0.05) : 0.016;
     _lastFrameTime = now;
     if (introWarp) {
+        // Açılış: noktalar belirir → çizgiye uzar → akar → noktaya büzülür → söner (parlama yok)
         introWarpTime += dt;
-        var dur = 2.0;
-        var p = Math.min(introWarpTime / dur, 1);
-        var sp;
-        if (p < 0.3) sp = Math.pow(p / 0.3, 3);
-        else if (p < 0.7) sp = 1.0;
-        else sp = Math.pow((1 - p) / 0.3, 2);
-        var spd = 1 + sp * 120;
-        if (warpMesh) {
-            warpMesh.visible = true;
-            warpMesh.material.uniforms.uSpeed.value = spd;
-            warpMesh.material.uniforms.uTime.value += dt * spd * 0.1;
-            warpMesh.material.uniforms.uSwirl.value = sp * 0.15;
-        }
+        var ip = Math.min(introWarpTime / WARP_FX.introDur, 1);
+        var ist, ial = 1;
+        if (ip < 0.30) { var ia = ip / 0.30; ist = ia * ia * ia; ial = Math.min(ip / 0.08, 1); }
+        else if (ip < 0.62) ist = 1;
+        else if (ip < 0.82) ist = Math.pow(1 - (ip - 0.62) / 0.20, 3);
+        else { ist = 0; ial = 1 - (ip - 0.82) / 0.18; }
+        _warpDrive(dt, WARP_FX.velRest + ist * WARP_FX.velMax * 0.8, ist * WARP_FX.stretchMax * 0.8, ial, ist);
         if (warpBlurPass) {
-            warpBlurPass.enabled = perfMode !== 'low' && p < 1 && sp > 0.01;
-            warpBlurPass.uniforms.uStrength.value = sp * 0.7;
+            warpBlurPass.enabled = perfMode !== 'low' && ist > 0.02;
+            warpBlurPass.uniforms.uStrength.value = ist * WARP_FX.blurCruise;
             warpBlurPass.uniforms.uFlash.value = 0;
-            warpBlurPass.uniforms.uTunnel.value = sp * 0.15;
+            warpBlurPass.uniforms.uTunnel.value = ist * WARP_FX.tunnel;
         }
-        if (warpBg) {
-            var exitFlash = 0;
-            if (p > 0.8 && p < 0.95) {
-                exitFlash = Math.sin(((p - 0.8) / 0.15) * Math.PI) * 0.6;
-            }
-            warpBg.visible = (exitFlash > 0.01);
-            warpBg.material.uniforms.uAlpha.value = 0;
-            warpBg.material.uniforms.uFlash.value = exitFlash;
-        }
-        if (p >= 1) {
-            introWarp = false;
-            if (warpBlurPass) warpBlurPass.enabled = false;
-            if (warpMesh) {
-                warpMesh.visible = false;
-                warpMesh.material.uniforms.uSpeed.value = 0;
-                warpMesh.material.uniforms.uTime.value = 0;
-                warpMesh.material.uniforms.uSwirl.value = 0;
-            }
-            if (warpBg) {
-                warpBg.visible = false;
-                warpBg.material.uniforms.uAlpha.value = 0;
-                warpBg.material.uniforms.uFlash.value = 0;
-            }
-        }
+        if (warpBg) warpBg.visible = false;
+        if (ip >= 1) { introWarp = false; _warpOff(); }
     }
     if (warpActive) {
         // ═══════════════════════════════════════════════════════════════
-        // IŞIK HIZI: tek zaman çizelgesi (saniye)
-        //  1 Hazırlık  0.00–0.55  yıldızlar gerilir, kamera hafif geri çekilir
-        //  2 Sıçrama   0.55–0.70  ani hızlanma, FOV tekmesi, parlama, sarsıntı
-        //  3 Tünel     0.70–1.65  tam hız, radyal bulanıklık + mavi tünel ışığı
-        //  4 Çıkış     1.65–1.85  çizgiler geri çekilir, fren parlaması
-        //  5 Yerleşme  1.85–2.50  FOV ve kamera sönümlenerek oturur
+        // IŞIK HIZI: tek zaman çizelgesi (saniye; değerler WARP_FX'te)
+        //  1 Hazırlık  0.00–T1  yıldız noktaları belirir, hafifçe uzar; kamera biraz geri çekilir
+        //  2 Sıçrama   T1–T2    noktalar hızla çizgiye uzar, FOV tekmesi, tek yumuşak parlama
+        //  3 Tünel     T2–T3    tam hız: çizgiler akar; sahnede hafif radyal bulanıklık
+        //  4 Çıkış     T3–T4    çizgiler noktaya büzülür (ease-out)
+        //  5 Yerleşme  T4–T5    noktalar söner, FOV ve kamera oturur
         // ═══════════════════════════════════════════════════════════════
-        warpProgress += dt;
+        // Ağır çekim seçeneği: efektli sıçrama yavaşlar (sessiz uçuş etkilenmez)
+        var wdt = (warpSlow && !warpQuiet) ? dt * WARP_SLOW : dt;
+        warpProgress += wdt;
         var T = warpProgress;
-        var T1 = 0.55, T2 = 0.70, T3 = 1.65, T4 = 1.85, T5 = 2.5;
+        var FX = WARP_FX;
+        var T1 = FX.T1, T2 = FX.T2, T3 = FX.T3, T4 = FX.T4, T5 = FX.T5;
         var sm = function (x) { x = Math.min(Math.max(x, 0), 1); return x * x * (3 - 2 * x); };
-        var spd = 0, fov = 65, cp = 0, blur = 0, flash = 0, tunnel = 0, swirl = 0, over = 0, t;
+        var fk = FX.fovKick;
+        var spd = 0, fov = 65, cp = 0, blur = 0, flash = 0, tunnel = 0, over = 0, t;
+        var vel = FX.velRest, stretch = 0, alpha = 1;
         warpShakeX = 0; warpShakeY = 0;
         if (T < T1) {
             warpPhase = 1;
             t = T / T1;
-            spd = Math.pow(t, 3) * 0.06;
+            alpha = sm(t / 0.35);                         // noktalar belirir
+            stretch = FX.stretchAntic * Math.pow(t, 2.5); // sonra hafifçe gerilir
+            vel = FX.velRest + (FX.velAntic - FX.velRest) * t * t;
+            spd = 0.06 * t * t * t;
             fov = 65 - sm(t) * 7;
             cp = -0.015 * sm(t);
-            blur = 0.12 * t;
         } else if (T < T2) {
             warpPhase = 2;
             t = (T - T1) / (T2 - T1);
-            spd = 0.06 + Math.pow(t, 0.35) * 0.94;
-            fov = 58 + Math.pow(t, 0.5) * 26;
+            var e2 = t * t;                               // ivmelenen uzama: fırlama hissi
+            stretch = FX.stretchAntic + (FX.stretchMax - FX.stretchAntic) * e2;
+            vel = FX.velAntic + (FX.velMax - FX.velAntic) * e2;
+            spd = 0.06 + 0.94 * e2;
+            fov = 58 + Math.pow(t, 0.6) * (fk - 58);
             cp = -0.015 + 0.06 * t * t;
-            blur = 0.12 + 0.88 * Math.pow(t, 0.5);
-            flash = Math.sin(t * Math.PI) * 0.35;
-            swirl = 0.2 * t;
-            warpShakeX = (Math.sin(t * 71.0) * 0.6 + Math.sin(t * 130.0) * 0.4) * (1.0 - t) * 260;
-            warpShakeY = (Math.cos(t * 89.0) * 0.5 + Math.cos(t * 110.0) * 0.4) * (1.0 - t) * 170;
+            blur = FX.blurPeak * t;
+            flash = FX.flash * Math.pow(Math.sin(t * Math.PI), 2);
+            warpShakeX = (Math.sin(t * 71.0) * 0.6 + Math.sin(t * 130.0) * 0.4) * (1.0 - t) * 260 * FX.shake;
+            warpShakeY = (Math.cos(t * 89.0) * 0.5 + Math.cos(t * 110.0) * 0.4) * (1.0 - t) * 170 * FX.shake;
         } else if (T < T3) {
             warpPhase = 3;
             t = (T - T2) / (T3 - T2);
+            stretch = FX.stretchMax;
+            vel = FX.velMax;
             spd = 1;
-            fov = 84 - 4 * Math.sin(t * Math.PI);
+            fov = fk - 4 * Math.sin(t * Math.PI);
             cp = 0.045 + 0.925 * sm(t);
-            blur = 1;
-            tunnel = sm(t * 4) * (1 - sm((t - 0.8) * 5)) * 0.22;
-            swirl = 0.2;
+            blur = FX.blurCruise + (FX.blurPeak - FX.blurCruise) * (1 - sm(t * 4));
+            tunnel = sm(t * 4) * (1 - sm((t - 0.8) * 5)) * FX.tunnel;
         } else if (T < T4) {
             warpPhase = 4;
             t = (T - T3) / (T4 - T3);
-            spd = Math.pow(1 - t, 2.2);
-            fov = 80 - sm(t) * 21;
+            var e4 = (1 - t) * (1 - t);                   // hızlı başlar, noktaya yumuşak oturur
+            stretch = FX.stretchMax * e4;
+            vel = FX.velRest + (FX.velMax - FX.velRest) * (1 - t) * (1 - t);
+            spd = e4;
+            fov = fk - sm(t) * (fk - 59);
             cp = 0.97 + 0.03 * sm(t);
-            blur = 1 - t * 0.9;
-            flash = Math.sin(t * Math.PI) * 0.25;
-            swirl = 0.2 * (1 - t);
+            blur = FX.blurCruise * (1 - t) * (1 - t);
         } else {
             warpPhase = 5;
             t = Math.min((T - T4) / (T5 - T4), 1);
+            alpha = 1 - sm(t / 0.7);                      // noktalar söner
+            vel = FX.velRest * (1 - t);
             fov = 59 + 6 * (1 - Math.pow(1 - t, 3));
             cp = 1;
             over = 0.17 * warpEnd.distanceTo(warpTarget) * Math.sin(t * Math.PI) * Math.pow(1 - t, 1.5);
-            blur = 0.1 * (1 - t);
         }
 
         if (warpQuiet) {
             // Sessiz uçuş: çizgi, bulanıklık, parlama, sarsıntı yok; FOV sabit
-            spd = 0; blur = 0; flash = 0; tunnel = 0; swirl = 0; fov = 65;
+            spd = 0; blur = 0; flash = 0; tunnel = 0; fov = 65; alpha = 0; stretch = 0;
             warpShakeX = 0; warpShakeY = 0;
             var q = Math.min(T / T4, 1);
             cp = q * q * (3 - 2 * q);
@@ -142,13 +204,8 @@ var animate = (now) => {
             over = 0;
         }
         warpSpeed = 1 + spd * 350;
-        if (warpMesh) {
-            warpMesh.visible = spd > 0.001;
-            warpMesh.material.uniforms.uSpeed.value = warpSpeed;
-            warpMesh.material.uniforms.uTime.value += dt * warpSpeed * 0.1;
-            warpMesh.material.uniforms.uSwirl.value = swirl;
-        }
-        // Yüksek modda bulanıklık/parlama/tünel post-pass'te; düşük modda yalnız sade parlama
+        _warpDrive(wdt, vel, stretch, alpha, spd);
+        // Yüksek modda bulanıklık/parlama/tünel post-pass'te (yalnız sahneye); düşük modda yalnız sade parlama
         var fx = warpBlurPass && perfMode !== 'low';
         if (warpBlurPass) {
             warpBlurPass.enabled = fx && (blur > 0.001 || flash > 0.001 || tunnel > 0.001);
@@ -159,7 +216,7 @@ var animate = (now) => {
         if (warpBg) {
             warpBg.visible = !fx && flash > 0.01;
             warpBg.material.uniforms.uAlpha.value = 0;
-            warpBg.material.uniforms.uFlash.value = flash * 0.6;
+            warpBg.material.uniforms.uFlash.value = flash;
         }
 
         camera.fov = fov;
@@ -176,14 +233,7 @@ var animate = (now) => {
             warpShakeX = 0; warpShakeY = 0;
             camera.position.copy(warpEnd);
             camera.fov = 65; camera.updateProjectionMatrix();
-            if (warpMesh) {
-                warpMesh.visible = false;
-                warpMesh.material.uniforms.uSpeed.value = 0;
-                warpMesh.material.uniforms.uTime.value = 0;
-                warpMesh.material.uniforms.uSwirl.value = 0;
-            }
-            if (warpBlurPass) warpBlurPass.enabled = false;
-            if (warpBg) { warpBg.visible = false; warpBg.material.uniforms.uFlash.value = 0; }
+            _warpOff();
         }
     }
     if (controls) controls.update();
@@ -274,9 +324,7 @@ var animate = (now) => {
         if (perfEl) perfEl.textContent = perfMode === 'low' ? I18n.t('stats.qualityLow') : I18n.t('stats.qualityHigh');
     }
     if (composer) {
-        // Warp mesh'lerini bloom'dan hariç tut
-        // Bulanıklık açıkken çizgiler de sahneyle birlikte bulanıklaşsın: hepsi composer'dan geçer
-        if (warpBlurPass && warpBlurPass.enabled) { composer.render(); return; }
+        // Çizgiler her zaman composer'dan SONRA ayrı çizilir: bloom ve radyal bulanıklık onlara dokunmaz, keskin kalır
         var _wV = warpMesh && warpMesh.visible;
         var _bV = warpBg && warpBg.visible;
         if (warpMesh) warpMesh.visible = false;

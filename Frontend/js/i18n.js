@@ -56,6 +56,17 @@ var I18n = (function () {
         'layout.sphereDesc': 'Fibonacci küre — Altın oran dağılımı',
         'layout.allah': 'الله',
         'layout.allahDesc': 'Arapça kaligrafi — Allah lafzı şekli',
+        'warp.title': 'Işık hızı geçişi',
+        'warp.A': 'Klasik uzama',
+        'warp.Adesc': 'Noktalar çizgiye uzar, çıkışta kısalır; parlama yok',
+        'warp.B': 'Mavi tünel',
+        'warp.Bdesc': 'Uzun çizgiler, mavi tünel ışığı',
+        'warp.C': 'Sert sıçrama',
+        'warp.Cdesc': 'Uzun gerilme, ani vuruş, tek yumuşak parlama',
+        'warp.D': 'Sakin geçiş',
+        'warp.Ddesc': 'Kısa çizgiler, yumuşak; göz yormaz',
+        'warp.slow': 'Ağır çekim',
+        'warp.slowDesc': 'Geçiş 2,5 kat yavaş oynar',
 
         // Settings
         'settings.title': 'Ayarlar',

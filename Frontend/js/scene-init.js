@@ -69,7 +69,8 @@ var init = () => {
             }
         `
     });
-    // Işık hızı: radyal hareket bulanıklığı + renk ayrışması + tünel ışığı + parlama (yalnız warp sırasında açık)
+    // Işık hızı: yalnız SAHNEYE uygulanan hafif radyal bulanıklık + kenar tünel ışığı + tek yumuşak parlama.
+    // Yıldız çizgileri bu geçişten GEÇMEZ (composer'dan sonra ayrı çizilir) → çizgiler keskin kalır.
     warpBlurPass = new THREE.ShaderPass({
         uniforms: {
             tDiffuse: { value: null },
@@ -87,24 +88,26 @@ var init = () => {
             void main() {
                 vec2 c = vUv - 0.5;
                 float d = length(c);
-                float ca = uStrength * 0.016 * d;
+                // Merkez net, kenara doğru artan kısa bulanıklık (en çok ~%18 kayma)
+                float k = uStrength * 0.20 * (0.1 + d);
+                float ca = uStrength * 0.004 * d;
                 vec3 acc = vec3(0.0);
                 float w = 0.0;
-                for (int i = 0; i < 16; i++) {
-                    float f = float(i) / 15.0;
-                    vec2 uv = 0.5 + c * (1.0 - uStrength * 0.6 * f * (0.3 + d));
-                    vec3 col;
-                    col.r = texture2D(tDiffuse, uv + c * ca).r;
-                    col.g = texture2D(tDiffuse, uv).g;
-                    col.b = texture2D(tDiffuse, uv - c * ca).b;
-                    float wi = 1.0 - f * 0.6;
-                    acc += col * wi; w += wi;
+                for (int i = 0; i < 10; i++) {
+                    float f = float(i) / 9.0;
+                    vec2 uv = 0.5 + c * (1.0 - k * f);
+                    vec3 s;
+                    s.r = texture2D(tDiffuse, uv + c * ca).r;
+                    s.g = texture2D(tDiffuse, uv).g;
+                    s.b = texture2D(tDiffuse, uv - c * ca).b;
+                    float wi = 1.0 - f * 0.75;
+                    acc += s * wi; w += wi;
                 }
                 vec3 col = acc / w;
-                // Tünel: kenarlarda mavi-beyaz ışık, merkez açık kalır
-                col += vec3(0.35, 0.55, 1.0) * uTunnel * smoothstep(0.2, 0.75, d);
-                // Parlama: merkezden yayılan beyaz
-                col += vec3(0.9, 0.95, 1.0) * uFlash * max(1.3 - d * 1.6, 0.0) * 2.0;
+                // Tünel: yalnız kenarlarda soluk mavi; merkez karanlık kalır
+                col += vec3(0.20, 0.38, 0.85) * uTunnel * smoothstep(0.25, 0.8, d);
+                // Parlama: merkezde yumuşak, dar bir ışık; ekranı beyaza boğmaz
+                col += vec3(0.75, 0.86, 1.0) * uFlash * exp(-d * d * 7.0);
                 gl_FragColor = vec4(col, 1.0);
             }
         `
@@ -223,9 +226,14 @@ var init = () => {
     spaceDust = new THREE.Points(dustGeom, dustMat);
     scene.add(spaceDust);
 
-    // WebGL Hyperspace warp — Star Wars Lightspeed Jump
+    // WebGL ışık hızı — yıldızlar NOKTA olarak durur, hız arttıkça çizgiye uzar, çıkışta yeniden noktaya büzülür.
+    // Model: kamera ekseni boyunca bir tünelde yıldızlar (açı, yarıçap, derinlik z). Ekran konumu = xy / z.
+    // Çizgi = yıldızın z derinliğindeki izdüşümünden (kuyruk, sabit uç) z - uStretch derinliğindeki
+    // izdüşümüne (baş, kenara doğru) uzanan parça. uStretch = 0 → nokta. uTime = tünelde kat edilen yol.
     {
-        var WARP_COUNT = 1500;   // az ama belirgin yıldız
+        var WARP_COUNT = 2200;      // çizgi/yıldız sayısı
+        var WARP_R_MIN = 0.02;      // tünel iç yarıçapı (merkezdeki boşluk)
+        var WARP_R_MAX = 1.60;      // tünel dış yarıçapı (ekran yarı yüksekliği = 1)
         var baseGeom = new THREE.InstancedBufferGeometry();
         baseGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
             0.0,-0.5,0.0,  1.0,-0.5,0.0,  1.0,0.5,0.0,
@@ -233,97 +241,82 @@ var init = () => {
         ]), 3));
         var iData = new Float32Array(WARP_COUNT * 4);
         for (var i = 0; i < WARP_COUNT; i++) {
-            iData[i*4]   = Math.random() * Math.PI * 2;
-            iData[i*4+1] = 0.01 + Math.pow(Math.random(), 0.4) * 0.99;
-            iData[i*4+2] = Math.random();
-            iData[i*4+3] = 0.1 + Math.random() * 0.9;
+            var _wr = Math.random();
+            iData[i*4]   = Math.random() * Math.PI * 2;                                  // açı
+            iData[i*4+1] = WARP_R_MIN + Math.pow(Math.random(), 0.7) * (WARP_R_MAX - WARP_R_MIN); // yarıçap
+            iData[i*4+2] = Math.random();                                                // derinlik fazı
+            iData[i*4+3] = 0.16 + 0.84 * _wr * _wr;                                      // parlaklık (çoğu soluk, azı parlak)
         }
         baseGeom.setAttribute('aInst', new THREE.InstancedBufferAttribute(iData, 4));
 
         var warpVS = [
             'attribute vec4 aInst;',
-            'uniform float uSpeed;',
-            'uniform float uTime;',
+            'uniform float uSpeed;',     // 0..1 normalize hız (renk/kalınlık için)
+            'uniform float uTime;',      // tünelde kat edilen yol (derinlik birimi, mod 1)
+            'uniform float uStretch;',   // çizgi boyu (derinlik birimi); 0 = nokta
+            'uniform float uAlpha;',     // genel görünürlük
             'uniform vec2 uRes;',
-            'uniform float uSwirl;',
-            'varying float vAlpha;',
-            'varying float vT;',
-            'varying float vBright;',
-            'varying float vDepth;',
+            'varying vec2 vUv;',
+            'varying float vLen;',
+            'varying float vA;',
+            'varying float vTint;',
+            'const float Z_NEAR = 0.06;',
+            'const float Z_HEAD_MIN = 0.02;',
             '',
             'void main() {',
-            '  float angle  = aInst.x;',
-            '  float radius = aInst.y;',
-            '  float zBase  = aInst.z;',
             '  float bright = aInst.w;',
             '  float aspect = uRes.x / uRes.y;',
-            '',
-            '  float z = mod(zBase - uTime * 0.5, 1.0);',
-            '  float depth = 1.0 - z;',
-            '',
-            '  // Hafif spiral — çok hızda minimal döndürme',
-            '  float swirlAngle = angle + uSwirl * depth * 0.5;',
-            '',
-            '  float ps = 1.0 / (z * 1.2 + 0.015);',
-            '  float cx = cos(swirlAngle) * radius * ps;',
-            '  float cy = sin(swirlAngle) * radius * ps;',
-            '',
-            '  vec2 ctr = vec2(cx, cy);',
-            '  float cLen = length(ctr);',
-            '  vec2 dir = cLen > 0.001 ? ctr / cLen : vec2(0.0,1.0);',
+            '  float z = Z_NEAR + fract(aInst.z - uTime) * (1.0 - Z_NEAR);',
+            '  float near = 1.0 - z;',
+            '  vec2 dir = vec2(cos(aInst.x), sin(aInst.x));',
             '  vec2 perp = vec2(-dir.y, dir.x);',
             '',
-            '  // Millennium Falcon: çizgiler ÇOK UZUN ve KALIN olmalı',
-            '  float sf = smoothstep(0.0, 20.0, uSpeed);',
-            '  float sLen = min(max(0.001, sf * uSpeed * 0.015 * depth * ps), 8.0);',
-            '  float sWid = mix(0.002, 0.0004, sf) * (0.5 + depth);',
+            '  // Kuyruk: yıldızın şimdiki yeri. Baş: aynı yıldız uStretch kadar yakındayken düşeceği yer (kenara doğru).',
+            '  float zh = max(z - uStretch, Z_HEAD_MIN);',
+            '  float pTail = aInst.y / z;',
+            '  float pHead = aInst.y / zh;',
             '',
-            '  // Tam hızda kalınlaşma',
-            '  float thicken = smoothstep(60.0, 180.0, uSpeed) * 2.5;',
-            '  sWid *= (1.0 + thicken);',
+            '  // Kalınlık piksel cinsinden sabit: yakın yıldız biraz iri, hızda hafif kalınlaşır',
+            '  float wPx = (2.2 + 2.6 * bright) * (0.7 + 0.9 * near * near) * (1.0 + 0.35 * uSpeed);',
+            '  float hw = wPx / uRes.y;              // yarı kalınlık (ekran yarı yüksekliği = 1)',
+            '  vLen = (pHead - pTail) / hw;          // çizgi boyu, yarı kalınlık biriminde',
+            '  float a = mix(-1.0, vLen + 1.0, position.x);',
+            '  float c = position.y * 2.0;',
+            '  vec2 pos = dir * (pTail + a * hw) + perp * (c * hw);',
+            '  pos.x /= aspect;',
             '',
-            '  vec2 off = dir * position.x * sLen + perp * position.y * sWid;',
-            '  vec2 ndc = ctr + off;',
-            '  ndc.x /= aspect;',
-            '',
-            '  vAlpha = bright * depth * depth * smoothstep(0.0, 0.03, z);',
-            '  // Yüksek hızda ÇOK parlak — ekranı dolduran çizgiler',
-            '  vAlpha *= (1.0 + smoothstep(40.0, 150.0, uSpeed) * 1.2);',
-            '  vT = position.x;',
-            '  vBright = bright;',
-            '  vDepth = depth;',
-            '',
-            '  gl_Position = vec4(ndc, 0.0, 1.0);',
+            '  vUv = vec2(a, c);',
+            '  vTint = fract(bright * 7.31 + aInst.z * 3.17);',
+            '  // Uzakta belirir, kameranın hemen önünde söner (sarma sıçraması görünmez)',
+            '  float fade = smoothstep(1.0, 0.86, z) * smoothstep(Z_NEAR, Z_NEAR + 0.06, z);',
+            '  vA = bright * fade * uAlpha * (0.55 + 0.45 * near);',
+            '  gl_Position = vec4(pos, 0.0, 1.0);',
             '}'
         ].join('\n');
 
         var warpFS = [
-            'varying float vAlpha;',
-            'varying float vT;',
-            'varying float vBright;',
-            'varying float vDepth;',
+            'uniform float uSpeed;',
+            'uniform float uGain;',
+            'varying vec2 vUv;',
+            'varying float vLen;',
+            'varying float vA;',
+            'varying float vTint;',
             '',
             'void main() {',
-            '  float fade = 1.0 - vT * 0.35;',
-            '  float a = vAlpha * fade;',
-            '',
-            '  // Millennium Falcon: BEYAZ dominant, hafif mavi ton',
-            '  vec3 coolWhite = vec3(0.85, 0.9, 1.0);',
-            '  vec3 pureWhite = vec3(1.0, 1.0, 1.0);',
-            '  vec3 paleBlue  = vec3(0.7, 0.82, 1.0);',
-            '',
-            '  // Parlak yıldızlar beyaz, soluk olanlar hafif mavimsi',
-            '  vec3 baseCol = mix(paleBlue, coolWhite, vBright);',
-            '  baseCol = mix(baseCol, pureWhite, vBright * vBright);',
-            '',
-            '  // Çizgi başlangıcı (baş) daha beyaz ve parlak',
-            '  float core = (1.0 - vT) * (1.0 - vT);',
-            '  baseCol = mix(baseCol, pureWhite, core * 0.6);',
-            '  // Kuyruk maviye kayar (Doppler), baş beyaz',
-            '  baseCol = mix(baseCol, vec3(0.45, 0.6, 1.0), vT * vT * 0.7);',
-            '  a *= (1.0 + core * 0.5);',
-            '',
-            '  gl_FragColor = vec4(baseCol, a);',
+            '  // Kapsül: uçları yuvarlak çizgi; boy 0 iken yuvarlak nokta',
+            '  float dx = vUv.x - clamp(vUv.x, 0.0, vLen);',
+            '  float d = length(vec2(dx, vUv.y));',
+            '  float core = exp(-d * d * 3.5) * (1.0 - smoothstep(0.75, 1.0, d));',
+            '  float t = clamp(vUv.x / max(vLen, 0.001), 0.0, 1.0);   // 0 = kuyruk (merkez yanı), 1 = baş (kenar yanı)',
+            '  float lenK = smoothstep(1.0, 14.0, vLen);               // 0 = nokta, 1 = belirgin çizgi',
+            '  // Çizgi başta parlak, kuyruğa doğru söner; nokta iken tam parlak',
+            '  float grad = mix(1.0, 0.40 + 0.60 * t, lenK);',
+            '  vec3 restCol = mix(vec3(0.78, 0.87, 1.0), vec3(1.0, 0.94, 0.84), step(0.8, vTint));',
+            '  vec3 lineCol = mix(vec3(0.46, 0.66, 1.0), vec3(0.96, 0.98, 1.0), sqrt(t));',
+            '  vec3 col = mix(restCol, lineCol, lenK * (0.55 + 0.35 * uSpeed));',
+            '  // Nokta ve çizgi parlaklığı ayrı çarpanla; toplamalı karışımda beyaza boğmayacak düzeyde',
+            '  float a = vA * core * grad * mix(1.5, 1.8, lenK) * uGain;',
+            '  gl_FragColor = vec4(col, a);',
             '}'
         ].join('\n');
 
@@ -340,7 +333,7 @@ var init = () => {
             'void main() {',
             '  float d = length(vP);',
             '  // Çıkış flash — kısa beyaz patlama, merkez en parlak',
-            '  float flash = uFlash * exp(-d * d * 0.6);',
+            '  float flash = uFlash * exp(-d * d * 2.5);',
             '  vec3 col = vec3(0.95, 0.97, 1.0) * flash;',
             '  // Alpha: çok düşük taban + flash anında yüksek',
             '  gl_FragColor = vec4(col, max(uAlpha, flash * 0.85));',
@@ -362,8 +355,10 @@ var init = () => {
             uniforms: {
                 uSpeed: { value: 0.0 },
                 uTime: { value: 0.0 },
-                uRes: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
-                uSwirl: { value: 0.0 }
+                uStretch: { value: 0.0 },
+                uAlpha: { value: 0.0 },
+                uGain: { value: 1.0 },
+                uRes: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) }
             },
             vertexShader: warpVS, fragmentShader: warpFS,
             transparent: true, depthWrite: false, depthTest: false,

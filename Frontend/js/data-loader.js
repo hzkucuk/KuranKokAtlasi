@@ -269,7 +269,7 @@ var toggleLayoutMenu = () => {
 
 var switchLayout = (type) => {
     currentLayout = type;
-    document.querySelectorAll('.layout-option').forEach(btn => {
+    document.querySelectorAll('.layout-option[data-layout]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.layout === type);
     });
     document.getElementById('layout-menu').classList.add('hidden');
