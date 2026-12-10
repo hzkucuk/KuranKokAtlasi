@@ -86,12 +86,93 @@ var syncVerseLabels = (frame) => {
     }
 };
 
+// --- Allah lafzı: kamış kalem (geniş uçlu) hat modeli ---
+// Her vuruş, denetim noktalarından geçen yumuşak bir eğridir (merkezcil Catmull-Rom); yıldızlar eğri
+// boyunca yay uzunluğuna göre eşit aralıkla dizilir. Kalınlık gerçek hattaki gibi doğar: eğik kesilmiş
+// kalem ucu (nib) sabit açıyla tutulur, vuruşun yönü değiştikçe çizgi kendiliğinden kalınlaşıp incelir;
+// serbest uçlar sivrilir. Birim: 1 = S; yazı sırası sağdan sola (elif, lâm, lâm + he, şedde, hançer elif).
+var ALLAH_HAT = {
+    S: 3000000,
+    nib: 40 * Math.PI / 180,   // kalem ağzının yatayla açısı
+    ox: -0.4, oy: -6.6,        // sözcüğü sahne merkezine oturtan kaydırma
+    depth: 0.28,               // z yönünde hafif kalınlık (kalem genişliğine oranla)
+    strokes: [
+        // w: kalem genişliği · t0/t1: baştaki/sondaki sivrilme boyu (0 = kalemin eğik kesik ağzı)
+        { w: 1.25, t0: 0, t1: 2.6, pts: [[7.15, 11.0], [7.0, 8.2], [6.86, 5.2], [6.66, 2.4], [6.2, 0.45], [5.35, -0.55]] },                       // elif
+        { w: 1.25, t0: 0, t1: 0.9, pts: [[3.75, 11.9], [3.66, 8.6], [3.58, 5.4], [3.42, 2.7], [2.95, 0.85], [2.0, 0.02], [1.05, 0.28], [0.62, 1.15]] }, // 1. lâm + bağ kâsesi
+        { w: 1.25, t0: 0, t1: 1.6, pts: [[0.78, 11.5], [0.7, 8.3], [0.62, 5.2], [0.46, 2.6], [0.0, 0.85], [-0.95, 0.12], [-1.85, 0.75], [-2.5, 2.05], [-3.55, 3.3], [-5.0, 3.55], [-6.3, 2.6], [-6.6, 1.05], [-5.75, -0.3], [-4.3, -0.75], [-2.95, -0.35], [-2.2, 0.5]] }, // 2. lâm + he'nin yuvarlak gözü
+        { w: 0.42, t0: 0.25, t1: 0.35, pts: [[3.3, 14.05], [3.12, 13.3], [2.72, 13.02], [2.38, 13.45], [2.2, 13.95], [2.0, 13.4], [1.62, 13.02], [1.22, 13.35], [1.05, 14.1]] }, // şedde
+        { w: 0.42, t0: 0, t1: 0.7, pts: [[2.3, 16.6], [2.22, 15.7], [2.1, 14.75]] }                                                                // hançer elif
+    ]
+};
+var buildAllahPath = () => {
+    var H = ALLAH_HAT, nx = Math.cos(H.nib), ny = Math.sin(H.nib);
+    var cum = [0], total = 0;
+    var curves = H.strokes.map(st => {
+        var c = new THREE.CatmullRomCurve3(st.pts.map(p => new THREE.Vector3(p[0], p[1], 0)), false, 'centripetal');
+        c.arcLengthDivisions = 600;
+        var len = c.getLength();
+        total += len * st.w;               // ince kalemle yazılan işaretlere genişliğiyle orantılı pay
+        cum.push(total);
+        return { c: c, len: len, st: st };
+    });
+    var _p = new THREE.Vector3(), _t = new THREE.Vector3();
+    var ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+    // e ∈ [0,total]: yazı boyunca konum · a: kalem ağzı boyunca (−0.5..0.5) · b: çizgiye dik ince pay · c: derinlik
+    var point = (e, a, b, c) => {
+        var i = 0;
+        while (i < curves.length - 1 && e >= cum[i + 1]) i++;
+        var k = curves[i], st = k.st;
+        var u = Math.max(0, Math.min(1, (e - cum[i]) / (k.len * st.w)));
+        k.c.getPointAt(u, _p); k.c.getTangentAt(u, _t);
+        var d = u * k.len, taper = 1;
+        if (st.t0 > 0) taper = Math.min(taper, 0.1 + 0.9 * ease(d / st.t0));
+        if (st.t1 > 0) taper = Math.min(taper, 0.1 + 0.9 * ease((k.len - d) / st.t1));
+        var w = st.w * taper, hair = 0.14 * st.w * taper;   // hair: kalem yönünde giden kıl inceliğindeki yerlerde taban kalınlık
+        return {
+            x: (_p.x + nx * a * w - _t.y * b * hair + H.ox) * H.S,
+            y: (_p.y + ny * a * w + _t.x * b * hair + H.oy) * H.S,
+            z: c * w * H.depth * H.S
+        };
+    };
+    return { total: total, point: point };
+};
+
+// --- Nüzul Sarmalı ---
+// Sure başına nüzul (iniş) sırası ve Mekkî/Medenî ayrımı. Uygulama verisinde yok; buraya gömülü.
+// Kaynak: Tanzil Quran Metadata ver 1.0 (tanzil.net/res/text/metadata/quran-data.js, QuranData.Sura
+// dizisinin 'order' ve 'type' alanları) — © 2008-2009 Tanzil.info, CC BY 3.0. Elle yazılmadı, dosyadan üretildi.
+// QURAN_NUZUL_ORDER[sure - 1] = nüzul sırası (1..114) · QURAN_MEDINAN = Medenî sureler (kalan 86 sure Mekkî)
+var QURAN_NUZUL_ORDER = [
+    5, 87, 89, 92, 112, 55, 39, 88, 113, 51, 52, 53, 96, 72, 54, 70, 50, 69, 44,
+    45, 73, 103, 74, 102, 42, 47, 48, 49, 85, 84, 57, 75, 90, 58, 43, 41, 56, 38,
+    59, 60, 61, 62, 63, 64, 65, 66, 95, 111, 106, 34, 67, 76, 23, 37, 97, 46, 94,
+    105, 101, 91, 109, 110, 104, 108, 99, 107, 77, 2, 78, 79, 71, 40, 3, 4, 31, 98,
+    33, 80, 81, 24, 7, 82, 86, 83, 27, 36, 8, 68, 10, 35, 26, 9, 11, 12, 28,
+    1, 25, 100, 93, 14, 30, 16, 13, 32, 19, 29, 17, 15, 18, 114, 6, 22, 20, 21
+];
+var QURAN_MEDINAN = [2, 3, 4, 5, 8, 9, 13, 22, 24, 33, 47, 48, 49, 55, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 76, 98, 99, 110];
+// Çift sarmal: eksen X boyunca; 0. iplik Mekkî, 1. iplik Medenî (yarım tur kaydırılmış).
+// Her iplikte sureler kendi içinde nüzul sırasıyla, ipliğin başından sonuna eşit aralıkla dizilir.
+var NUZUL = { length: 40000000, radius: 5000000, turns: 3, rotPeriod: 180 };   // rotPeriod: 1× hızda bir tam dönüş (sn)
+var nuzulHelixPoint = (strand, t) => {
+    var phi = t * NUZUL.turns * Math.PI * 2 + strand * Math.PI;
+    return { x: (t - 0.5) * NUZUL.length, y: Math.cos(phi) * NUZUL.radius, z: Math.sin(phi) * NUZUL.radius, phi: phi };
+};
+
+// --- Sure Sıradağı ---
+// Sureler Mushaf sırasıyla hafif kıvrılan bir sırt boyunca; zirve yüksekliği = ayet sayısı × perAyah.
+// Ayetler zirveden (sure güneşi) eteğe doğru sırayla iner, sırta dik üçgen bir yamaç oluşturur.
+var RIDGE = { length: 38000000, sway: 2500000, waves: 1.5, perAyah: 32000, slope: 0.45, thick: 150000, base: -1500000 };
+
 // Dünya-Ay ölçeği: Dünya r=6371km, Ay r=1737km (0.27×), mesafe=384400km (60×Dünya r)
 // Sure (Dünya) = 1500, Ayet (Ay) = 400, yörünge mesafesi = 45000 (30×sure r)
-var calcLayoutPositions = (surahIds, layoutType) => {
+var calcLayoutPositions = (surahIds, layoutType, ayahCounts) => {
     var _rng = makeLayoutRng('surah:' + layoutType);
     var surahPosMap = {};
     var ayahScatterR, scatterThickness;
+    var ayahPos = null;   // (sure, ayetNo, toplam) → konum; yalnızca kendi ayet düzenini kuran yerleşimlerde
+    ayahCounts = ayahCounts || {};
 
     switch(layoutType) {
         case 'spiral': {
@@ -192,67 +273,71 @@ var calcLayoutPositions = (surahIds, layoutType) => {
             break;
         }
         case 'allah': {
-            var S = 3000000;
-            ayahScatterR = 55000;
-            scatterThickness = 55000;
-            // Hat sanatçısı yaklaşımı:
-            // 1) Bezier vuruşları hat çizgilerini tanımlar
-            // 2) Sureler bu çizgilerin etrafında 3D helix (sarmal) ile sarılır
-            // 3) Ayetler her surenin etrafında mini-spiral ile dolanır (processData'da)
-            var cbez = function(p0, p1, p2, p3, n) {
-                var pts = [];
-                for (var bi = 0; bi <= n; bi++) {
-                    var t = bi / n, mt = 1 - t;
-                    pts.push([
-                        mt*mt*mt*p0[0] + 3*mt*mt*t*p1[0] + 3*mt*t*t*p2[0] + t*t*t*p3[0],
-                        mt*mt*mt*p0[1] + 3*mt*mt*t*p1[1] + 3*mt*t*t*p2[1] + t*t*t*p3[1]
-                    ]);
-                }
-                return pts;
-            };
-            var strokeDefs = [
-                { pts: cbez([6.5, -0.15], [5.8, -0.1], [5.5, 2.5], [5, 6], 20), count: 10 },
-                { pts: cbez([3.5, -0.35], [2.8, -0.15], [2.5, 4], [2.1, 11], 24), count: 16 },
-                { pts: cbez([1.3, -0.25], [0.6, -0.1], [0.3, 4], [-0.2, 11], 24), count: 16 },
-                { pts: cbez([7, -0.1], [3.5, -0.6], [0.5, -0.5], [-2.5, -0.2], 22), count: 18 },
-                { pts: cbez([-2.5, -0.2], [-4, -4], [-7.5, -7], [-10, -4.5], 30), count: 26 },
-                { pts: cbez([-10, -4.5], [-10.5, -2], [-8.5, 0], [-7, -0.8], 22), count: 18 },
-                { pts: cbez([0.5, 12], [1, 12.8], [1.8, 12.8], [2.2, 12], 12), count: 10 }
-            ];
-            var helixR = 0.25;
-            var sIdx2 = 0;
-            strokeDefs.forEach(function(def) {
-                var pts = def.pts;
-                var count = Math.min(def.count, surahIds.length - sIdx2);
-                var totalTurns = Math.max(2, count / 4);
-                for (var pi = 0; pi < count; pi++) {
-                    var t = count > 1 ? pi / (count - 1) : 0;
-                    var fi = t * (pts.length - 1);
-                    var lo = Math.floor(fi);
-                    var hi = Math.min(lo + 1, pts.length - 1);
-                    var fr = fi - lo;
-                    var cx = pts[lo][0] + (pts[hi][0] - pts[lo][0]) * fr;
-                    var cy = pts[lo][1] + (pts[hi][1] - pts[lo][1]) * fr;
-                    var pI = Math.max(0, lo - 1);
-                    var nI = Math.min(pts.length - 1, hi + 1);
-                    var tx = pts[nI][0] - pts[pI][0];
-                    var ty = pts[nI][1] - pts[pI][1];
-                    var tL = Math.sqrt(tx * tx + ty * ty) || 1;
-                    tx /= tL; ty /= tL;
-                    var nx = -ty, ny = tx;
-                    var theta = t * totalTurns * Math.PI * 2;
-                    surahPosMap[surahIds[sIdx2]] = {
-                        x: (cx + helixR * Math.cos(theta) * nx) * S,
-                        y: (cy + helixR * Math.cos(theta) * ny) * S,
-                        z: helixR * Math.sin(theta) * S
-                    };
-                    sIdx2++;
-                }
+            // Hat: yumuşak eğrili vuruşlar + geniş uçlu kalem modeli (bkz. ALLAH_HAT / buildAllahPath).
+            // Yazı baştan sona tek bir şerit sayılır; her sure, ayet sayısıyla orantılı bir dilim alır.
+            // Sure güneşi dilimin başında, vuruşun tam ortasında; ayetleri dilimi kalem genişliğince doldurur.
+            ayahScatterR = 0; scatterThickness = 0;
+            var hat = buildAllahPath();
+            var hatRng = makeLayoutRng('allah-hat');
+            var wSum = 0, wAcc = 0, hatSeg = {};
+            surahIds.forEach(sid => { wSum += (ayahCounts[sid] || 1) + 12; });
+            surahIds.forEach(sid => {
+                var w = (ayahCounts[sid] || 1) + 12;   // +12: kısa sureler de güneşleri üst üste binmeyecek kadar yer alsın
+                hatSeg[sid] = [wAcc / wSum * hat.total, (wAcc + w) / wSum * hat.total];
+                wAcc += w;
+                surahPosMap[sid] = hat.point(hatSeg[sid][0], 0, 0, 0);
             });
+            ayahPos = (sid, ayahNum, total) => {
+                var sg = hatSeg[sid];
+                return hat.point(sg[0] + (sg[1] - sg[0]) * (ayahNum - 1) / total, hatRng() - 0.5, hatRng() - 0.5, hatRng() - 0.5);
+            };
+            break;
+        }
+        case 'nuzul': {
+            // Nüzul Sarmalı: sureler iniş sırasıyla çift sarmalda (Mekkî iplik / Medenî iplik);
+            // ayetler Sarmal Gökada'daki gibi ayçiçeği diski, disk sarmalın dışına bakar.
+            ayahScatterR = 0; scatterThickness = 0;
+            var strands = [[], []];
+            surahIds.forEach(sid => {
+                var no = parseInt(sid);
+                strands[QURAN_MEDINAN.indexOf(no) >= 0 ? 1 : 0].push({ sid: sid, order: QURAN_NUZUL_ORDER[no - 1] || (200 + no) });
+            });
+            strands.forEach((list, si) => {
+                list.sort((a, b) => a.order - b.order);
+                list.forEach((it, k) => { surahPosMap[it.sid] = nuzulHelixPoint(si, list.length > 1 ? k / (list.length - 1) : 0.5); });
+            });
+            ayahPos = (sid, ayahNum) => {
+                var sp = surahPosMap[sid], j = ayahNum - 1;
+                var rr = SPIRAL.ayahStep * Math.sqrt(j + 1.5);
+                var th = j * 2.399963229728653 + parseInt(sid) * 0.7;
+                var a = Math.cos(th) * rr, b = Math.sin(th) * rr;   // a: eksen (X) boyunca, b: sarmala teğet
+                return { x: sp.x + a, y: sp.y - Math.sin(sp.phi) * b, z: sp.z + Math.cos(sp.phi) * b };
+            };
+            break;
+        }
+        case 'ridge': {
+            // Sure Sıradağı: Mushaf sırasıyla kıvrılan sırt; zirve yüksekliği ayet sayısıyla orantılı.
+            ayahScatterR = 0; scatterThickness = 0;
+            var ridgeRng = makeLayoutRng('ridge-body');
+            var rk = RIDGE.waves * Math.PI * 2;
+            surahIds.forEach((sid, sIdx) => {
+                var t = surahIds.length > 1 ? sIdx / (surahIds.length - 1) : 0.5;
+                var h = (ayahCounts[sid] || 1) * RIDGE.perAyah;
+                var tz = Math.cos(t * rk) * RIDGE.sway * rk / RIDGE.length, tl = Math.sqrt(1 + tz * tz);   // sırtın teğeti (x,z)
+                surahPosMap[sid] = { x: (t - 0.5) * RIDGE.length, y: RIDGE.base + h, z: Math.sin(t * rk) * RIDGE.sway, h: h, tx: 1 / tl, tz: tz / tl };
+            });
+            ayahPos = (sid, ayahNum, total) => {
+                var sp = surahPosMap[sid];
+                var f = total > 1 ? (ayahNum - 1) / (total - 1) : 1;
+                var d = Math.sqrt(f) * sp.h;                                   // zirveden iniş; karekök: yamaçta eşit yoğunluk
+                var lat = (ridgeRng() * 2 - 1) * d * RIDGE.slope;              // sırta dik açılma (aşağı indikçe genişler)
+                var along = (ridgeRng() * 2 - 1) * RIDGE.thick * Math.sqrt(f); // sırt boyunca ince kalınlık
+                return { x: sp.x - sp.tz * lat + sp.tx * along, y: sp.y - d, z: sp.z + sp.tx * lat + sp.tz * along };
+            };
             break;
         }
     }
-    return { surahPosMap, ayahScatterR, scatterThickness };
+    return { surahPosMap, ayahScatterR, scatterThickness, ayahPos };
 };
 
 var toggleLayoutMenu = () => {
@@ -346,7 +431,7 @@ var stepLayoutMorph = (dt) => {
     }
 };
 
-var getLayoutLabel = (type) => { var icons = { spiral: '🌀', galaxy: '🌌', nebula: '🌫️', cube: '📦', sphere: '🔮', allah: '🕋' }; return (icons[type] || '') + ' ' + (type === 'allah' ? 'الله' : t('layout.' + type)); };
+var getLayoutLabel = (type) => { var icons = { spiral: '🌀', galaxy: '🌌', nebula: '🌫️', cube: '📦', sphere: '🔮', allah: '🕋', nuzul: '🧬', ridge: '⛰️' }; return (icons[type] || '') + ' ' + (type === 'allah' ? 'الله' : t('layout.' + type)); };
 
 var updateStatsPanel = () => {
     var p = document.getElementById('stats-panel');
@@ -400,7 +485,7 @@ var processData = (data) => {
     });
 
     // Yerleşim modeline göre pozisyon hesapla
-    var layout = calcLayoutPositions(surahIds, currentLayout);
+    var layout = calcLayoutPositions(surahIds, currentLayout, surahAyahCounts);
     var surahPosMap = layout.surahPosMap;
     var ayahScatterR = layout.ayahScatterR;
     var scatterThickness = layout.scatterThickness;
@@ -457,17 +542,10 @@ var processData = (data) => {
         } else {
             // Ayetler: surenin etrafında dağılım (Dünya-Ay oranı)
             var totalAyahs = surahAyahCounts[surahNum];
-            if (currentLayout === 'allah') {
-                // Mini-spiral: ayetler sure etrafında sarmal şeklinde dolanır
-                var ayahIdx = ayahNum - 2;
-                var miniTurns = Math.max(1.5, totalAyahs / 8);
-                var miniT = totalAyahs > 2 ? ayahIdx / (totalAyahs - 2) : 0;
-                var miniTheta = miniT * miniTurns * Math.PI * 2;
-                var miniR = ayahScatterR * (0.3 + 0.7 * miniT);
-                var miniH = (miniT - 0.5) * scatterThickness * 2;
-                node.x = sp.x + Math.cos(miniTheta) * miniR;
-                node.y = sp.y + miniH;
-                node.z = sp.z + Math.sin(miniTheta) * miniR;
+            if (layout.ayahPos) {
+                // Yerleşim ayet konumunu kendisi verir (Allah hattı, Nüzul Sarmalı, Sure Sıradağı)
+                var ap = layout.ayahPos(surahNum, ayahNum, totalAyahs);
+                node.x = ap.x; node.y = ap.y; node.z = ap.z;
             } else if (currentLayout === 'spiral') {
                 // Ayçiçeği düzeni: ayetler sıra numarasıyla, sure güneşinin çevresinde düz bir diske
                 // altın açıyla dizilir; 2. ayet merkeze en yakın, son ayet en dışta.
@@ -512,6 +590,9 @@ var processData = (data) => {
     lG.setAttribute('position', new THREE.Float32BufferAttribute(lineV, 3));
     lG.setAttribute('color', new THREE.Float32BufferAttribute(lineC, 3));
     var lineOpacity = (currentLayout === 'galaxy' || currentLayout === 'spiral') ? 0.012 : 0.03;
+    // Yeni yerleşimlerde kök çizgileri dar bir hacimde üst üste biner; biçim (sarmal / sırt) okunsun diye daha soluk
+    if (currentLayout === 'nuzul') lineOpacity = 0.004;
+    else if (currentLayout === 'ridge') lineOpacity = 0.006;
     lineSegments = new THREE.LineSegments(lG, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: lineOpacity, blending: THREE.AdditiveBlending, depthWrite: false }));
     lineSegments.renderOrder = 1; scene.add(lineSegments);
 

@@ -144,6 +144,8 @@ var toggleRootDetail = (root, el) => {
 window.toggleRootDetail = toggleRootDetail;
 
 var toggleHudRootDetail = (root, el) => {
+    // Seçilen kökün takımyıldızı çizilsin (fx.js)
+    if (typeof fxPickRoot === 'function' && el && el.closest('#hud-roots')) fxPickRoot(root);
     // Aynı köke tekrar tıklandıysa kapat
     var activePanel = document.querySelector('.hud-root-detail-panel');
     if (activePanel && activePanel.dataset.root === root) {

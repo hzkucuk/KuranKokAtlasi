@@ -305,6 +305,7 @@ var animate = (now) => {
         if (selCorona && selCorona.visible) selCorona.material.uniforms.time.value = elapsed;
         if (galaxyParticles && galaxyParticles.visible) galaxyParticles.material.uniforms.uTime.value = elapsed;
         if (layoutMorph) stepLayoutMorph(dt);
+        if (typeof fxUpdate === 'function') fxUpdate(dt, elapsed);   // partikül efektleri (fx.js)
         // Ayet shader time güncelle
         if (ayahMesh && ayahMesh.material.uniforms && ayahMesh.material.uniforms.time) {
             ayahMesh.material.uniforms.time.value = elapsed;
