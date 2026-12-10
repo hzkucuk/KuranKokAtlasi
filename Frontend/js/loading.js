@@ -32,13 +32,29 @@ var _dismissLoading = () => {
     var audio = document.getElementById('besmele-audio');
     if (audio && _besmelePlaying && !audio.paused && !audio.ended) return;
     fadeBesmeleAudio();
+    _dropBesmeleUnlock();
     introWarp = true; introWarpTime = 0;
     ls.style.opacity = '0';
     setTimeout(() => { ls.style.display = 'none'; }, 1200);
 };
 
+// Besmele uygulama açılışında YALNIZ BİR KEZ okunur: çıkış/yenileme sonrası tekrar çalmaz.
+var _besmeleDoneKey = 'kka_besmele_played';
+var _besmeleAlreadyPlayed = () => { try { return sessionStorage.getItem(_besmeleDoneKey) === '1'; } catch(e) { return false; } };
+var _markBesmelePlayed = () => { try { sessionStorage.setItem(_besmeleDoneKey, '1'); } catch(e) {} };
+var _besmeleUnlock = null;
+// Açılış ekranı kapanınca bekleyen "dokununca çal" dinleyicisi kaldırılır (giriş ekranında geç çalmasın)
+var _dropBesmeleUnlock = () => {
+    if (!_besmeleUnlock) return;
+    document.removeEventListener('click', _besmeleUnlock);
+    document.removeEventListener('keydown', _besmeleUnlock);
+    document.removeEventListener('touchstart', _besmeleUnlock);
+    _besmeleUnlock = null;
+};
+
 var playBesmeleAudio = () => {
     if (_besmelePlaying) return;
+    if (_besmeleAlreadyPlayed()) { _besmeleMinTime = 1200; return; }
 
     // v2: masaüstünde de ses arayüzden çalınır (v1'deki Python winsound yok).
     var audio = document.getElementById('besmele-audio');
@@ -48,6 +64,7 @@ var playBesmeleAudio = () => {
 
     audio.play().then(() => {
         _besmelePlaying = true;
+        _markBesmelePlayed();
     }).catch(() => {
         _autoplayBlocked = true;
         var hint = document.getElementById('loading-tap-hint');
@@ -57,7 +74,7 @@ var playBesmeleAudio = () => {
         if (spinner) spinner.style.display = 'none';
         if (loadText) loadText.style.display = 'none';
 
-        var unlock = () => {
+        var unlock = _besmeleUnlock = () => {
             if (_besmelePlaying) return;
             if (hint) hint.style.display = 'none';
             if (spinner) spinner.style.display = 'block';
@@ -65,13 +82,12 @@ var playBesmeleAudio = () => {
             audio.currentTime = 0;
             audio.play().then(() => {
                 _besmelePlaying = true;
+                _markBesmelePlayed();
             }).catch(() => {
                 _autoplayBlocked = false;
                 _dismissLoading();
             });
-            document.removeEventListener('click', unlock);
-            document.removeEventListener('keydown', unlock);
-            document.removeEventListener('touchstart', unlock);
+            _dropBesmeleUnlock();
         };
         document.addEventListener('click', unlock);
         document.addEventListener('keydown', unlock);
@@ -135,17 +151,29 @@ window.onload = async () => {
     }
 
     if (isDesktopMode && !authValid) {
-        var elapsed = Date.now() - _loadStart;
-        var wait = Math.max(0, _besmeleMinTime - elapsed);
-        setTimeout(() => {
-            fadeBesmeleAudio();
+        // Giriş ekranı besmele bittikten sonra gelir (ses engelliyse dokunup dinlenmesi beklenir)
+        var _loginShown = false;
+        var _showLogin = () => {
+            if (_loginShown) return;
+            var elapsed = Date.now() - _loadStart;
+            if (elapsed < _besmeleMinTime) { setTimeout(_showLogin, _besmeleMinTime - elapsed); return; }
+            if (_autoplayBlocked && !_besmelePlaying) { setTimeout(_showLogin, 300); return; }
+            var au = document.getElementById('besmele-audio');
+            if (au && _besmelePlaying && !au.paused && !au.ended) {
+                au.addEventListener('ended', _showLogin, { once: true });
+                setTimeout(() => { if (au.paused || au.ended) _showLogin(); }, 1000);   // 'ended' kaçarsa
+                return;
+            }
+            _loginShown = true;
+            _dropBesmeleUnlock();
             var ls = document.getElementById('loading-screen');
             ls.style.opacity = '0';
             setTimeout(() => {
                 ls.style.display = 'none';
                 document.getElementById('login-overlay').style.display = 'flex';
             }, 1200);
-        }, wait);
+        };
+        _showLogin();
     } else {
         if (isDesktopMode) {
             applyRoleUI();

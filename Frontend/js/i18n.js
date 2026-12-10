@@ -596,8 +596,12 @@ var I18n = (function () {
         var lang = _translations[_current];
         var src = (lang && lang.meta && lang.meta.besmeleAudio) ? lang.meta.besmeleAudio : 'besmele.wav';
         // locales/ klasöründeki dosyaları dene, yoksa fallback
+        // Çalarken ya da aynı dosyaysa kaynağa dokunulmaz (yeniden yükleme sesi kesip baştan başlatabilir)
+        if (!audio.paused) return;
+        var want = _current !== 'TR-tr' ? 'locales/' + src : 'besmele.wav';
+        if (audio.getAttribute('src') === want) return;
         if (_current !== 'TR-tr') {
-            audio.src = 'locales/' + src;
+            audio.src = want;
             audio.onerror = function () { audio.src = 'besmele.wav'; audio.onerror = null; };
         } else {
             audio.src = 'besmele.wav';
