@@ -33,6 +33,7 @@ var _dismissLoading = () => {
     if (audio && _besmelePlaying && !audio.paused && !audio.ended) return;
     fadeBesmeleAudio();
     _dropBesmeleUnlock();
+    _retireBesmele();
     introWarp = true; introWarpTime = 0;
     ls.style.opacity = '0';
     setTimeout(() => { ls.style.display = 'none'; }, 1200);
@@ -43,6 +44,16 @@ var _besmeleDoneKey = 'kka_besmele_played';
 var _besmeleAlreadyPlayed = () => { try { return sessionStorage.getItem(_besmeleDoneKey) === '1'; } catch(e) { return false; } };
 var _markBesmelePlayed = () => { try { sessionStorage.setItem(_besmeleDoneKey, '1'); } catch(e) {} };
 var _besmeleUnlock = null;
+// Bir kez okunduktan sonra ses kaydı devreden çıkarılır: hiçbir yol (tarayıcı motoru, medya tuşu, dil değişimi) onu yeniden çalamaz
+var _retireBesmele = () => {
+    var a = document.getElementById('besmele-audio');
+    if (!a || a.dataset.retired) return;
+    if (!a.paused && !a.ended) { a.addEventListener('ended', _retireBesmele, { once: true }); return; }
+    a.dataset.retired = '1';
+    a.play = function () { return Promise.resolve(); };
+    try { a.pause(); a.removeAttribute('src'); a.load(); } catch(e) {}
+    _markBesmelePlayed();
+};
 // Açılış ekranı kapanınca bekleyen "dokununca çal" dinleyicisi kaldırılır (giriş ekranında geç çalmasın)
 var _dropBesmeleUnlock = () => {
     if (!_besmeleUnlock) return;
@@ -54,13 +65,14 @@ var _dropBesmeleUnlock = () => {
 
 var playBesmeleAudio = () => {
     if (_besmelePlaying) return;
-    if (_besmeleAlreadyPlayed()) { _besmeleMinTime = 1200; return; }
+    if (_besmeleAlreadyPlayed()) { _besmeleMinTime = 1200; _retireBesmele(); return; }
 
     // v2: masaüstünde de ses arayüzden çalınır (v1'deki Python winsound yok).
     var audio = document.getElementById('besmele-audio');
     if (!audio) return;
     audio.volume = 0.7;
     audio.addEventListener('ended', _dismissLoading, { once: true });
+    audio.addEventListener('ended', _retireBesmele, { once: true });
 
     audio.play().then(() => {
         _besmelePlaying = true;
@@ -104,7 +116,7 @@ var fadeBesmeleAudio = () => {
     var vol = audio.volume;
     var fade = setInterval(() => {
         vol -= 0.05;
-        if (vol <= 0) { clearInterval(fade); audio.pause(); audio.currentTime = 0; }
+        if (vol <= 0) { clearInterval(fade); audio.pause(); audio.currentTime = 0; _retireBesmele(); }
         else { audio.volume = vol; }
     }, 80);
 };
@@ -166,6 +178,7 @@ window.onload = async () => {
             }
             _loginShown = true;
             _dropBesmeleUnlock();
+            _retireBesmele();
             var ls = document.getElementById('loading-screen');
             ls.style.opacity = '0';
             setTimeout(() => {

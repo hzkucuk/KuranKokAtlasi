@@ -597,7 +597,7 @@ var I18n = (function () {
         var src = (lang && lang.meta && lang.meta.besmeleAudio) ? lang.meta.besmeleAudio : 'besmele.wav';
         // locales/ klasöründeki dosyaları dene, yoksa fallback
         // Çalarken ya da aynı dosyaysa kaynağa dokunulmaz (yeniden yükleme sesi kesip baştan başlatabilir)
-        if (!audio.paused) return;
+        if (!audio.paused || audio.dataset.retired) return;
         var want = _current !== 'TR-tr' ? 'locales/' + src : 'besmele.wav';
         if (audio.getAttribute('src') === want) return;
         if (_current !== 'TR-tr') {
