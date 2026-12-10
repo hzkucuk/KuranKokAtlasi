@@ -76,7 +76,13 @@ var init = () => {
             tDiffuse: { value: null },
             uStrength: { value: 0.0 },
             uFlash: { value: 0.0 },
-            uTunnel: { value: 0.0 }
+            uTunnel: { value: 0.0 },
+            // Biçime göre ayarlanır (warp.js setWarpStyle)
+            uReach: { value: 0.20 },
+            uBias: { value: 0.10 },
+            uFall: { value: 0.75 },
+            uChroma: { value: 0.004 },
+            uTunnelCol: { value: new THREE.Vector3(0.20, 0.38, 0.85) }
         },
         vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: `
@@ -84,28 +90,30 @@ var init = () => {
             uniform float uStrength;
             uniform float uFlash;
             uniform float uTunnel;
+            uniform float uReach, uBias, uFall, uChroma;
+            uniform vec3 uTunnelCol;
             varying vec2 vUv;
             void main() {
                 vec2 c = vUv - 0.5;
                 float d = length(c);
                 // Merkez net, kenara doğru artan kısa bulanıklık (en çok ~%18 kayma)
-                float k = uStrength * 0.20 * (0.1 + d);
-                float ca = uStrength * 0.004 * d;
+                float k = uStrength * uReach * (uBias + d);
+                float ca = uStrength * uChroma * d;
                 vec3 acc = vec3(0.0);
                 float w = 0.0;
-                for (int i = 0; i < 10; i++) {
-                    float f = float(i) / 9.0;
+                for (int i = 0; i < 16; i++) {
+                    float f = float(i) / 15.0;
                     vec2 uv = 0.5 + c * (1.0 - k * f);
                     vec3 s;
                     s.r = texture2D(tDiffuse, uv + c * ca).r;
                     s.g = texture2D(tDiffuse, uv).g;
                     s.b = texture2D(tDiffuse, uv - c * ca).b;
-                    float wi = 1.0 - f * 0.75;
+                    float wi = 1.0 - f * uFall;
                     acc += s * wi; w += wi;
                 }
                 vec3 col = acc / w;
                 // Tünel: yalnız kenarlarda soluk mavi; merkez karanlık kalır
-                col += vec3(0.20, 0.38, 0.85) * uTunnel * smoothstep(0.25, 0.8, d);
+                col += uTunnelCol * uTunnel * smoothstep(0.22, 0.8, d);
                 // Parlama: merkezde yumuşak, dar bir ışık; ekranı beyaza boğmaz
                 col += vec3(0.75, 0.86, 1.0) * uFlash * exp(-d * d * 7.0);
                 gl_FragColor = vec4(col, 1.0);
@@ -114,6 +122,7 @@ var init = () => {
     });
     warpBlurPass.enabled = false;
     composer.addPass(warpBlurPass);
+    if (typeof _applyBlurStyle === 'function') _applyBlurStyle();
     composer.addPass(acesPass);
     scene.add(new THREE.AmbientLight(0xffffff, 1.4));
     camera.position.set(0, 10000000, 20000000);

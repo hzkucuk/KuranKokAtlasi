@@ -57,6 +57,8 @@ var I18n = (function () {
         'layout.allah': 'الله',
         'layout.allahDesc': 'Arapça kaligrafi — Allah lafzı şekli',
         'warp.title': 'Işık hızı geçişi',
+        'warp.H': 'Harman',
+        'warp.Hdesc': 'Keskin uzayan çizgiler, güçlü bulanıklık, mavi tünel',
         'warp.A': 'Klasik uzama',
         'warp.Adesc': 'Noktalar çizgiye uzar, çıkışta kısalır; parlama yok',
         'warp.B': 'Mavi tünel',
