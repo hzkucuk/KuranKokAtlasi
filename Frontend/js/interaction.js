@@ -55,6 +55,24 @@ var _wasDrag = (event) => {
     return dx * dx + dy * dy > _DRAG_PX * _DRAG_PX;
 };
 
+var _pickV = new THREE.Vector3();
+var _PICK_SUN_PX = 16, _PICK_AYAH_PX = 9;
+var _pickNodeOnScreen = (px, py, w, h) => {
+    if (!nodes || !nodes.length) return null;
+    var best = null, bestScore = 1;
+    for (var i = 0; i < nodes.length; i++) {
+        var n = nodes[i];
+        _pickV.set(n.x, n.y, n.z).project(camera);
+        if (_pickV.z < -1 || _pickV.z > 1) continue;            // kameranın arkasında / çok uzakta
+        var dx = (_pickV.x * 0.5 + 0.5) * w - px;
+        var dy = (-_pickV.y * 0.5 + 0.5) * h - py;
+        var r = String(n.id).split(':')[1] === '1' ? _PICK_SUN_PX : _PICK_AYAH_PX;
+        var score = Math.sqrt(dx * dx + dy * dy) / r;          // 1'in altı = pay içinde
+        if (score < bestScore) { bestScore = score; best = n; }
+    }
+    return best;
+};
+
 var onMouseClick = (event) => {
     if (_wasDrag(event)) return;
     if (warpActive || event.target.closest('.hud-panel') || event.target.closest('.search-results') || event.target.closest('#tooltip')) return;
@@ -67,6 +85,13 @@ var onMouseClick = (event) => {
         var o = intS[0].object; while(o && !o.userData?.nodeData) o = o.parent;
         if(o && o.userData.nodeData) { warpTo(o.userData.nodeData); return; }
     }
+    if (ayahMesh) {
+        var intA = raycaster.intersectObject(ayahMesh);
+        if (intA.length > 0) { var an = ayahNodes[intA[0].instanceId]; if (an) { hideTooltip(); warpTo(an); return; } }
+    }
+    // Uzak yıldızlar ekranda birkaç piksel: ekran uzayında en yakın yıldız seçilir (güneşlere daha geniş pay)
+    var _sp = _pickNodeOnScreen(event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height);
+    if (_sp) { hideTooltip(); warpTo(_sp); return; }
     // Önce neon tube'lara bak
     if (highlightLines && highlightLines.length > 0) {
         var tubes = highlightLines.filter(m => m.userData.pair);
