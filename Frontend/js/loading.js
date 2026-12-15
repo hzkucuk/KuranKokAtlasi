@@ -2,6 +2,7 @@ var _loadStart = Date.now();
 var _besmelePlaying = false;
 var _besmeleMinTime = 3000;
 var _dataReady = false;
+var _loadingDismissed = false;
 var _autoplayBlocked = false;
 var introWarp = false;
 var introWarpTime = 0;
@@ -20,7 +21,7 @@ var introWarpTime = 0;
 
 var _dismissLoading = () => {
     var ls = document.getElementById('loading-screen');
-    if (!ls || ls.style.display === 'none') return;
+    if (!ls || _loadingDismissed || ls.style.display === 'none') return;
     if (!_dataReady) return;
     if (_autoplayBlocked && !_besmelePlaying) return;
     // Besmele minimum süresini bekle (desktop+web)
@@ -30,7 +31,8 @@ var _dismissLoading = () => {
         return;
     }
     var audio = document.getElementById('besmele-audio');
-    if (audio && _besmelePlaying && !audio.paused && !audio.ended) return;
+    if (audio && _besmelePlaying && !audio.paused && !audio.ended) { setTimeout(_dismissLoading, 300); return; }   // duraklatılırsa 'ended' gelmez
+    _loadingDismissed = true;
     fadeBesmeleAudio();
     _dropBesmeleUnlock();
     _retireBesmele();
@@ -95,6 +97,7 @@ var playBesmeleAudio = () => {
             audio.play().then(() => {
                 _besmelePlaying = true;
                 _markBesmelePlayed();
+                _dismissLoading();   // yoklamayı başlatır: ses duraklatılırsa açılış takılmasın
             }).catch(() => {
                 _autoplayBlocked = false;
                 _dismissLoading();
@@ -172,8 +175,7 @@ window.onload = async () => {
             if (_autoplayBlocked && !_besmelePlaying) { setTimeout(_showLogin, 300); return; }
             var au = document.getElementById('besmele-audio');
             if (au && _besmelePlaying && !au.paused && !au.ended) {
-                au.addEventListener('ended', _showLogin, { once: true });
-                setTimeout(() => { if (au.paused || au.ended) _showLogin(); }, 1000);   // 'ended' kaçarsa
+                setTimeout(_showLogin, 300);   // bitince ya da duraklatılınca (medya tuşu) giriş gelir
                 return;
             }
             _loginShown = true;

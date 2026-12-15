@@ -21,7 +21,7 @@ var buildTooltipContent = (n, showCloseBtn) => {
                 ${meaning ? `<span class="mini-root-meaning">${esc(meaning)}</span>` : ''}
             </div>`;
     }).join('');
-    var closeBtn = showCloseBtn ? `<button onclick="event.stopPropagation(); closeHudTooltip()" style="position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.05);color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;transition:all 0.2s;z-index:10;" onmouseenter="this.style.color='#fff';this.style.borderColor='#00f2ff';this.style.background='rgba(0,242,255,0.15)'" onmouseleave="this.style.color='#94a3b8';this.style.borderColor='rgba(255,255,255,0.15)';this.style.background='rgba(255,255,255,0.05)'">✕</button>` : '';
+    var closeBtn = showCloseBtn ? `<button class="tt-close" onclick="event.stopPropagation(); closeHudTooltip()" style="position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.05);color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;transition:all 0.2s;z-index:10;" onmouseenter="this.style.color='#fff';this.style.borderColor='#00f2ff';this.style.background='rgba(0,242,255,0.15)'" onmouseleave="this.style.color='#94a3b8';this.style.borderColor='rgba(255,255,255,0.15)';this.style.background='rgba(255,255,255,0.05)'">✕</button>` : '';
     return `
         ${closeBtn}
         <div class='tooltip-header'><span class='text-[10px] font-black text-cyan-400 uppercase tracking-widest italic'>${esc(getSurahTR(n.id))} ${esc(n.id.split(':')[1])}</span></div>
@@ -108,7 +108,7 @@ var showLineTooltip = (pair, x, y) => {
         </div>
         ${rootMeaning ? `<div style="font-size:11px;color:#94a3b8;margin-bottom:10px;font-style:italic;">${esc(rootMeaning)}${rootInfo.count ? ' · ' + t('tooltip.inQuran', {count: rootInfo.count}) : ''}</div>` : ''}
         <div style="font-size:10px;color:#64748b;margin-bottom:6px;">📍 ${esc(nearName)}</div>
-        <div onclick="hideTooltip();warpToId('${escJs(farId)}')" style="display:flex;align-items:center;gap:8px;padding:10px 14px;background:rgba(0,242,255,0.08);border:1px solid rgba(0,242,255,0.2);border-radius:8px;cursor:pointer;transition:background 0.2s;" onmouseenter="this.style.background='rgba(0,242,255,0.2)'" onmouseleave="this.style.background='rgba(0,242,255,0.08)'"><span style="color:#00f2ff;font-size:8px;">⬤</span><span style="color:#e2e8f0;font-size:13px;font-weight:600;">→ ${esc(farName)}</span></div>`;
+        <div onclick="closeHudTooltip();warpToId('${escJs(farId)}')" style="display:flex;align-items:center;gap:8px;padding:10px 14px;background:rgba(0,242,255,0.08);border:1px solid rgba(0,242,255,0.2);border-radius:8px;cursor:pointer;transition:background 0.2s;" onmouseenter="this.style.background='rgba(0,242,255,0.2)'" onmouseleave="this.style.background='rgba(0,242,255,0.08)'"><span style="color:#00f2ff;font-size:8px;">⬤</span><span style="color:#e2e8f0;font-size:13px;font-weight:600;">→ ${esc(farName)}</span></div>`;
     tooltip.style.display = 'block';
     tooltip.style.pointerEvents = 'auto';
     clampTooltip(tooltip, x, y);
@@ -252,12 +252,14 @@ var _pinTooltip = (t) => {
         t.style.left = (e.clientX - drag.dx) + 'px';
         t.style.top = (e.clientY - drag.dy) + 'px';
     });
-    window.addEventListener('pointerup', () => {
+    var endDrag = () => {
         if (!drag) return;
         drag = null;
         t.style.cursor = '';
         _keepTooltipInView(t);
-    });
+    };
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);   // dokunmatikte kaydırma başlayınca 'pointerup' gelmez
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && t.style.display !== 'none') closeHudTooltip();
     });

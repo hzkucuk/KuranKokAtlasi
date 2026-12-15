@@ -89,10 +89,7 @@ var onMouseClick = (event) => {
         var intA = raycaster.intersectObject(ayahMesh);
         if (intA.length > 0) { var an = ayahNodes[intA[0].instanceId]; if (an) { hideTooltip(); warpTo(an); return; } }
     }
-    // Uzak yıldızlar ekranda birkaç piksel: ekran uzayında en yakın yıldız seçilir (güneşlere daha geniş pay)
-    var _sp = _pickNodeOnScreen(event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height);
-    if (_sp) { hideTooltip(); warpTo(_sp); return; }
-    // Önce neon tube'lara bak
+    // Önce neon tube'lara bak (ipucu kutusu hangi ışını gösteriyorsa tıklama da ona gider)
     if (highlightLines && highlightLines.length > 0) {
         var tubes = highlightLines.filter(m => m.userData.pair);
         var intT = raycaster.intersectObjects(tubes);
@@ -111,6 +108,9 @@ var onMouseClick = (event) => {
             }
         }
     }
+    // Uzak yıldızlar ekranda birkaç piksel: ekran uzayında en yakın yıldız seçilir (güneşlere daha geniş pay)
+    var _sp = _pickNodeOnScreen(event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height);
+    if (_sp) { hideTooltip(); warpTo(_sp); return; }
     // Neon yoksa arka plan çizgilerine bak
     if ((!highlightLines || highlightLines.length === 0) && lineSegments && lineNodePairs.length > 0) {
         raycaster.params.Line.threshold = 800;

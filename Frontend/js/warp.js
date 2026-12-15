@@ -2,7 +2,7 @@
 var warpTo = (node, quiet) => {
     if(!node) return;
     warpQuiet = !!quiet;
-    hideTooltip();
+    closeHudTooltip();   // sabitlenmiş kutu da kapanır; yoksa sonraki yıldızların kutusu açılmaz
     warpActive = true; warpProgress = 0; warpDrift = false; controls.enabled = false;
     warpStart.copy(camera.position); warpTarget.set(node.x, node.y, node.z);
     // Kalkış: eski yıldıza bakarak geri geri uzaklaşma (yıldız bir süre görünür kalır)
@@ -238,16 +238,18 @@ var animate = (now) => {
             over = 0;
         }
         warpSpeed = 1 + spd * 350;
-        _warpDrive(wdt, vel, stretch, alpha, spd);
+        // Açılış efekti sürerken sessiz uçuş yalnız kamerayı taşır; çizgi ve bulanıklık açılışındır
+        var introOwns = warpQuiet && introWarp;
+        if (!introOwns) _warpDrive(wdt, vel, stretch, alpha, spd);
         // Yüksek modda bulanıklık/parlama/tünel post-pass'te (yalnız sahneye); düşük modda yalnız sade parlama
         var fx = warpBlurPass && perfMode !== 'low';
-        if (warpBlurPass) {
+        if (warpBlurPass && !introOwns) {
             warpBlurPass.enabled = fx && (blur > 0.001 || flash > 0.001 || tunnel > 0.001);
             warpBlurPass.uniforms.uStrength.value = blur;
             warpBlurPass.uniforms.uFlash.value = flash;
             warpBlurPass.uniforms.uTunnel.value = tunnel;
         }
-        if (warpBg) {
+        if (warpBg && !introOwns) {
             warpBg.visible = !fx && flash > 0.01;
             warpBg.material.uniforms.uAlpha.value = 0;
             warpBg.material.uniforms.uFlash.value = flash;
@@ -283,7 +285,7 @@ var animate = (now) => {
             warpShakeX = 0; warpShakeY = 0;
             camera.position.copy(warpEnd);
             camera.fov = 65; camera.updateProjectionMatrix();
-            _warpOff();
+            if (!introOwns) _warpOff();
         }
     }
     if (controls) controls.update();

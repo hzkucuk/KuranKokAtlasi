@@ -130,6 +130,11 @@ var applyPerformanceMode = () => {
     if (galaxyParticles) galaxyParticles.visible = !isLow;
     if (selCorona) { if (isLow) selCorona.visible = false; else if (currentHudNode) placeSelCorona(currentHudNode); }
     if (spaceDust) spaceDust.visible = !isLow;
+    // Ayet küreleri: yalnız kalite gerçekten değiştiyse geometri yenilenir (dil değişimi de buraya uğrar)
+    if (ayahMesh && ayahMesh.geometry.parameters.widthSegments !== (isLow ? 12 : 32)) {
+        ayahMesh.geometry.dispose();
+        ayahMesh.geometry = makeAyahGeometry();
+    }
     var btn = document.getElementById('perf-btn');
     if (btn) {
         var labelKey = isLow ? 'header.perfLow' : 'header.perfHigh';

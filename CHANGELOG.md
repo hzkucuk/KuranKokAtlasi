@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## [2.1.1] - 2026-12-16 -- Inceleme Duzeltmeleri
+### Duzeltilen
+- Isin kutusundaki "git" satirina tiklayinca kutu ekranda kalmiyor, sonraki yildizlarin kutusu aciliyor.
+- Isina tiklayinca arkadaki ilgisiz yildiza degil, isinin oteki ucuna gidilir.
+- Acilistaki isik hizi efekti, veri gec yuklendiginde yarida kesilmez.
+- Besmele duraklatilirsa acilis ekrani takilip kalmaz.
+- Kalite degisince ayet kureleri hemen uyum saglar; dusuk kalite zayif cihazlarda yeniden hafif.
+- Yerlesim gecisi surerken kalite ve yerlesim degisirse yildizlar eski yerlerinde kalmaz.
+- Dokunmatik ekranda bilgi kutusu parmagi takip etmez; ikinci kapatma dugmesi cikmaz.
+- Yerlesim degistirdikce ekran karti bellegi birikmez.
+### Eklenen
+- Yeni menu yazilari Ingilizce, Rusca, Italyanca ve Ispanyolca.
+
 ## [2.1.0] - 2026-12-16 -- Yeni Yerlesimler, Isik Hizi ve Partikuller
 ### Eklenen
 - Yerlesimler: Sarmal Gokada (Mushaf sirasiyla 4 kol, varsayilan), Nuzul Sarmali (Tanzil nuzul sirasi), Sure Siradagi.

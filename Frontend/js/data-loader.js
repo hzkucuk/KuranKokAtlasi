@@ -367,8 +367,13 @@ var switchLayout = (type) => {
 };
 
 var _morphDummy = new THREE.Object3D();
+var cancelLayoutMorph = () => {
+    if (!layoutMorph) return;
+    if (layoutMorph.pts) { scene.remove(layoutMorph.pts); layoutMorph.pts.geometry.dispose(); layoutMorph.pts.material.dispose(); }
+    layoutMorph = null;
+};
 var startLayoutMorph = (oldPos) => {
-    if (layoutMorph && layoutMorph.pts) { scene.remove(layoutMorph.pts); layoutMorph.pts.geometry.dispose(); layoutMorph.pts.material.dispose(); }
+    cancelLayoutMorph();
     var ayFrom = new Float32Array(ayahNodes.length * 3), ayTo = new Float32Array(ayahNodes.length * 3);
     ayahNodes.forEach((a, i) => {
         var o = oldPos.get(a.id) || [a.x, a.y, a.z];
@@ -452,8 +457,11 @@ var toggleStats = () => {
     if (p) p.classList.toggle('hidden');
 };
 
+var makeAyahGeometry = () => perfMode === 'low' ? new THREE.SphereGeometry(400, 12, 10) : new THREE.SphereGeometry(400, 32, 24);
+
 var processData = (data) => {
     if (!data || !data.nodes) return;
+    cancelLayoutMorph();   // süren geçiş eski hedefleri yeni sahneye yazmasın
     surahGroups.forEach(g => { scene.remove(g); g.traverse(child => { if (child.isMesh) { child.geometry?.dispose(); if (child.material) { if (Array.isArray(child.material)) child.material.forEach(m => m.dispose()); else child.material.dispose(); } } if (child.isSprite) { child.material?.map?.dispose(); child.material?.dispose(); } }); });
     if(ayahMesh) { scene.remove(ayahMesh); ayahMesh.geometry?.dispose(); ayahMesh.material?.dispose(); }
     if(lineSegments) { scene.remove(lineSegments); lineSegments.geometry?.dispose(); lineSegments.material?.dispose(); }
@@ -598,7 +606,7 @@ var processData = (data) => {
 
     // Ayet küreleri (surah rengine göre renk + GLSL animasyon)
     // Yüksek kalitede yakından köşeli görünmesin diye daha çok dilim; düşük modda hafif geometri
-    var ayahGeo = perfMode === 'low' ? new THREE.SphereGeometry(400, 12, 10) : new THREE.SphereGeometry(400, 32, 24);
+    var ayahGeo = makeAyahGeometry();
     var ayahMat = new THREE.ShaderMaterial({
         uniforms: { time: { value: 0.0 }, uFlagType: { value: _getLangFlagType() } },
         vertexShader: ayahSunVS,
@@ -628,7 +636,7 @@ var processData = (data) => {
     }
 
     // Seçili ayetin koronası (tek mesh, seçime taşınır; sure güneşlerininkiyle aynı shader)
-    if (selCorona) scene.remove(selCorona);
+    if (selCorona) { scene.remove(selCorona); selCorona.geometry.dispose(); selCorona.material.dispose(); }
     selCorona = new THREE.Mesh(
         new THREE.PlaneGeometry(CORONA_EXTENT * 2, CORONA_EXTENT * 2),
         new THREE.ShaderMaterial({
