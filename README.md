@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/Tailwind_CSS-3.x-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind">
   <img src="https://img.shields.io/badge/WebSocket-RFC_6455-4353FF?style=for-the-badge" alt="WebSocket">
   <img src="https://img.shields.io/badge/SQLite-3.x-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite">
-  <img src="https://img.shields.io/badge/S%C3%BCr%C3%BCm-2.0.0-34d399?style=for-the-badge" alt="Sürüm">
+  <img src="https://img.shields.io/badge/S%C3%BCr%C3%BCm-2.1.0-34d399?style=for-the-badge" alt="Sürüm">
   <img src="https://img.shields.io/badge/Lisans-MIT-34d399?style=for-the-badge" alt="Lisans">
   <br>
   <a href="https://github.com/hzkucuk/KuranKokAtlasi/actions/workflows/release.yml">
@@ -818,6 +818,12 @@ Tam sürüm geçmişi için bkz. [CHANGELOG.md](CHANGELOG.md)
 - Her değişiklik sonrası `CHANGELOG.md` güncellenmelidir
 - Testler: `python -m pytest tests -q` (`tests/` klasörü)
 - Semantic versioning: breaking=MAJOR, yeni özellik=MINOR, düzeltme=PATCH
+
+---
+
+## 🙏 Veri Kaynakları
+
+- Nüzul sırası ve surelerin Mekkî/Medenî bilgisi: [Tanzil Quran Metadata](https://tanzil.net/docs/quran_metadata) 1.0, © 2008-2009 Tanzil.info, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 ---
 

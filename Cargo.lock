@@ -2023,7 +2023,7 @@ dependencies = [
 
 [[package]]
 name = "kka-server"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -2056,7 +2056,7 @@ dependencies = [
 
 [[package]]
 name = "kuran-kok-atlasi"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
  "anyhow",
  "chrono",

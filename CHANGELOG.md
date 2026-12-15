@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## [2.1.0] - 2026-12-16 -- Yeni Yerlesimler, Isik Hizi ve Partikuller
+### Eklenen
+- Yerlesimler: Sarmal Gokada (Mushaf sirasiyla 4 kol, varsayilan), Nuzul Sarmali (Tanzil nuzul sirasi), Sure Siradagi.
+  Yerlesimler arasi gecis akici.
+- Isik hizi yeniden yazildi: Harman (varsayilan), Klasik, Mavi tunel, Sert sicrama, Sakin; agir cekim secenegi.
+- Partikul efektleri: kok akisi, kok takimyildizi, imlec agi; acilip kapatilir, hizi ayarlanir.
+- Gunes koronasi, HDR parlama, puruzsuz ayet kureleri; secili ayete korona.
+- macOS paketleri (imzali, noter onayli DMG).
+### Degistirilen
+- Kok yollari inceltildi; Allah lafzi yumusak kavisli hatla cizilir.
+- Yildiz bilgi kutusu fareyi takip etmez; tiklayinca sabitlenir, suruklenir, Esc ile kapanir.
+### Duzeltilen
+- Besmele acilista bir kez okunur; giris ekrani Besmele bitince gelir.
+- Uzak yildizlara tiklanabilir; kamerayi surukleyip birakmak yildiza atlamaz.
+- Apple GPU'lu Mac'ler dusuk kaliteye dusmez.
+
 ## [2.0.0] - 2026-12-11 -- Rust + Tauri
 ### Degistirilen
 - Uygulama Rust ile yeniden yazildi: sunucu (axum) ve masaustu kabugu (Tauri 2). Python calisma ortami
